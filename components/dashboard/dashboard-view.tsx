@@ -21,6 +21,7 @@ import { errorMessage, notify } from "@/lib/notify";
 import type { ProjectWithStats } from "@/types/project";
 import { ProjectCard, type ProjectActions } from "./project-card";
 import { ProjectFormDialog } from "./project-form-dialog";
+import { BackupReminder } from "./backup-reminder";
 import { VisualisationCard } from "./visualisation-card";
 
 const isSort = (v: unknown): v is ProjectSort => typeof v === "string" && v in PROJECT_SORTS;
@@ -128,6 +129,7 @@ export function DashboardView() {
 
     return (
       <div className="grid gap-10">
+        <BackupReminder projects={list} visualisations={items} />
         <section aria-labelledby="all-projects">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="all-projects" className="text-lg">All projects <span className="text-sm font-normal text-muted-foreground">({list.length})</span></h2>

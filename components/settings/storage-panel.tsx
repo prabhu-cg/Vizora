@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRequiredStorage } from "@/hooks/use-storage";
 import { describeBackup, downloadFullBackup } from "@/lib/library/backup-actions";
+import { describeAge, lastFullBackup } from "@/lib/library/backup-reminder";
 import { SUPPORT_NOTES, detectSupport, type BrowserSupport } from "@/lib/compat";
 import { errorMessage, notify } from "@/lib/notify";
 import type { StorageStats } from "@/types/data";
@@ -43,6 +44,12 @@ export function StoragePanel() {
   const [error, setError] = useState<string>();
   const [backingUp, setBackingUp] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [lastBackup, setLastBackup] = useState<string>();
+  const readLastBackup = () => {
+    const iso = lastFullBackup();
+    const t = iso ? Date.parse(iso) : NaN;
+    setLastBackup(Number.isNaN(t) ? undefined : `${new Date(t).toLocaleDateString("en", { dateStyle: "medium" })} (${describeAge(Math.floor((Date.now() - t) / 86_400_000))})`);
+  };
 
   const refresh = useCallback(() => {
     storage.data.stats().then(setStats, (e: unknown) => setError(errorMessage(e)));
@@ -51,6 +58,9 @@ export function StoragePanel() {
 
   useEffect(() => {
     // Load on open, and again whenever anything is saved, in this tab or another.
+    // Read after mount: this is browser-only state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    readLastBackup();
     refresh();
     return storage.subscribe(() => refresh());
   }, [storage, refresh]);
@@ -60,6 +70,7 @@ export function StoragePanel() {
     try {
       const b = await downloadFullBackup(storage);
       notify.success("Backup downloaded", describeBackup(b));
+      readLastBackup();
     } catch (e) {
       notify.error("Backup failed", errorMessage(e));
     } finally {
@@ -107,6 +118,10 @@ export function StoragePanel() {
               ))}
             </dl>
             <p className="text-xs text-muted-foreground">Size is estimated from the saved records. Your browser may report a slightly different figure because it also counts its own overhead.</p>
+            <p className="text-sm text-body">
+              <strong>Last full backup:</strong> {lastBackup ?? "none downloaded from this browser yet"}.{" "}
+              {stats.versions > 0 && <>Earlier versions: {stats.versions.toLocaleString()} kept, about {formatBytes(stats.versionBytes)}, included in the size above. They are not part of a backup.</>}
+            </p>
 
             {stats.perProject.length > 0 && (
               <div className="overflow-auto rounded-card border border-border" tabIndex={0} role="region" aria-label="Space used by each project, scrollable">

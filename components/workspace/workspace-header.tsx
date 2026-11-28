@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, Download, Repeat2, Wand2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, History, Repeat2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -18,6 +18,7 @@ import { ENGINE_TYPES, isEngineType, type EngineType } from "@/lib/engine";
 import { copyEmbedCode, downloadBlob } from "@/lib/export";
 import { errorMessage, notify } from "@/lib/notify";
 import { MakeDiagramDrawer } from "@/features/diagram-from-table/make-diagram-drawer";
+import { VersionHistoryDrawer } from "@/features/version-history/version-history-drawer";
 import { exportManager } from "@/services";
 import type { VisualisationIR } from "@/types/visualisation";
 
@@ -46,6 +47,7 @@ export function WorkspaceHeader({
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [making, setMaking] = useState(false);
+  const [history, setHistory] = useState(false);
   const canMakeDiagram = !isEngineType(doc.type) && doc.data.datasets.some((d) => d.rows.length > 0);
   const exporters = exportManager.available(doc);
 
@@ -79,6 +81,12 @@ export function WorkspaceHeader({
     } finally {
       setExporting(false);
     }
+  };
+
+  /** Put an earlier version in place as an ordinary edit (undoable, autosaved). Identity and where you are looking stay. */
+  const restoreVersion = (old: VisualisationIR) => {
+    update((d) => ({ ...old, id: d.id, createdAt: d.createdAt, updatedAt: d.updatedAt, viewport: d.viewport }));
+    setDraft(old.title);
   };
 
   const runExport = async (id: string) => {
@@ -147,6 +155,10 @@ export function WorkspaceHeader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        <Button variant="outline" size="sm" onClick={() => setHistory(true)}>
+          <History aria-hidden="true" /> <span className="hidden sm:inline">History</span>
+          <span className="sr-only sm:hidden">History</span>
+        </Button>
         {entitlements.can("projects.manage") && (
           <Button variant="outline" size="sm" onClick={duplicate} disabled={busy}>
             <Copy aria-hidden="true" /> <span className="hidden sm:inline">Duplicate</span>
@@ -184,6 +196,7 @@ export function WorkspaceHeader({
           </DropdownMenu>
         )}
       </div>
+      <VersionHistoryDrawer open={history} onOpenChange={setHistory} visualisationId={visualisationId} saveNow={saveNow} onRestore={restoreVersion} />
       {canMakeDiagram && <MakeDiagramDrawer open={making} onOpenChange={setMaking} datasets={doc.data.datasets.filter((d) => d.rows.length > 0)} projectId={projectId} />}
     </header>
   );

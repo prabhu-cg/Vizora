@@ -1,4 +1,5 @@
 import { downloadBlob } from "@/lib/export";
+import { recordFullBackup } from "./backup-reminder";
 import { backupFilename, projectBackupFilename, serializeBackup, type VizoraStorage } from "@/lib/storage";
 import type { BackupEnvelope } from "@/types/data";
 
@@ -8,6 +9,7 @@ const save = (filename: string, backup: BackupEnvelope) => downloadBlob(filename
 export async function downloadFullBackup(storage: VizoraStorage): Promise<BackupEnvelope> {
   const backup = await storage.backup.export();
   save(backupFilename(), backup);
+  recordFullBackup();
   return backup;
 }
 

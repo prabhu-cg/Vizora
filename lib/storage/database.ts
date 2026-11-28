@@ -1,11 +1,15 @@
 import { QuotaExceededError, StorageError, StorageUnavailableError } from "./errors";
 
 export const DB_NAME = "vizora";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORES = {
   projects: "projects",
   visualisations: "visualisations",
+  /** Earlier saved states of a visualisation: a small record (when, how big) per version... */
+  versionMeta: "versionMeta",
+  /** ...and the full document for each, kept apart so listing versions never reads the documents. */
+  versionDocs: "versionDocs",
 } as const;
 
 /**
@@ -18,6 +22,12 @@ const upgrades: Record<number, (db: IDBDatabase, tx: IDBTransaction) => void> = 
     db.createObjectStore(STORES.projects, { keyPath: "id" });
     const viz = db.createObjectStore(STORES.visualisations, { keyPath: "id" });
     viz.createIndex("byProject", "projectId", { unique: false });
+  },
+  2: (db) => {
+    // Version history. Existing projects and visualisations are untouched.
+    const meta = db.createObjectStore(STORES.versionMeta, { keyPath: "id" });
+    meta.createIndex("byVisualisation", "visualisationId", { unique: false });
+    db.createObjectStore(STORES.versionDocs, { keyPath: "id" });
   },
 };
 

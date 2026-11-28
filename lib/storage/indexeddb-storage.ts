@@ -17,9 +17,15 @@ import { openDatabase, requestToPromise, STORES, toStorageError, withTransaction
 import { ConflictError, NotFoundError, StorageError } from "./errors";
 import { compareByCustomOrder, nextOrder } from "./order";
 import { fromStored, orderOfStored, summaryFromStored, toStored } from "./records";
-import type { VizoraStorage } from "./types";
+import type { VersionMeta, VersionReason, VizoraStorage } from "./types";
 
 const MAX_TITLE = 200;
+/** A save at least this long after the last version also keeps the state it replaced. */
+export const VERSION_GAP_MS = 5 * 60_000;
+export const MAX_VERSIONS = 20;
+/** Per visualisation. Data-heavy documents therefore keep fewer versions, never more than the limit. */
+export const MAX_VERSION_BYTES = 20 * 1024 * 1024;
+const VERSION_STORES = [STORES.versionMeta, STORES.versionDocs] as const;
 
 function byUpdatedDesc<T extends { updatedAt: string }>(a: T, b: T): number {
   return b.updatedAt.localeCompare(a.updatedAt);
@@ -148,7 +154,7 @@ export class IndexedDbStorage implements VizoraStorage {
 
     delete: async (id) => {
       const deletedVisualisations = await this.tx(
-        [STORES.projects, STORES.visualisations],
+        [STORES.projects, STORES.visualisations, ...VERSION_STORES],
         "readwrite",
         async (tx) => {
           const projects = tx.objectStore(STORES.projects);
@@ -157,7 +163,10 @@ export class IndexedDbStorage implements VizoraStorage {
           }
           const viz = tx.objectStore(STORES.visualisations);
           const keys = await requestToPromise(viz.index("byProject").getAllKeys(id));
-          for (const key of keys) await requestToPromise(viz.delete(key));
+          for (const key of keys) {
+            await this.dropVersions(tx, String(key));
+            await requestToPromise(viz.delete(key));
+          }
           await requestToPromise(projects.delete(id));
           return keys.length;
         },
@@ -207,7 +216,7 @@ export class IndexedDbStorage implements VizoraStorage {
     },
 
     save: async (id, document, options) => {
-      const record = await this.tx([STORES.projects, STORES.visualisations], "readwrite", async (tx) => {
+      const record = await this.tx([STORES.projects, STORES.visualisations, ...VERSION_STORES], "readwrite", async (tx) => {
         const store = tx.objectStore(STORES.visualisations);
         const raw = await requestToPromise(store.get(id));
         if (raw === undefined) throw new NotFoundError("visualisation", id);
@@ -222,6 +231,8 @@ export class IndexedDbStorage implements VizoraStorage {
           updatedAt: nowIso(),
         });
         const revision = current.revision + 1;
+        // Keep the state this save replaces if it is time for a new version (or the save overrides a conflict).
+        await this.recordVersion(tx, current, options.overwrite ? "before-restore" : "auto", Boolean(options.overwrite), valid.updatedAt);
         await requestToPromise(store.put(toStored(current.projectId, revision, valid, orderOfStored(raw))));
         await this.touchProject(tx, current.projectId);
         return { id, projectId: current.projectId, revision, document: valid } satisfies VisualisationRecord;
@@ -290,7 +301,8 @@ export class IndexedDbStorage implements VizoraStorage {
     },
 
     delete: async (id) => {
-      await this.tx([STORES.projects, STORES.visualisations], "readwrite", async (tx) => {
+      await this.tx([STORES.projects, STORES.visualisations, ...VERSION_STORES], "readwrite", async (tx) => {
+        await this.dropVersions(tx, id);
         const store = tx.objectStore(STORES.visualisations);
         const raw = await requestToPromise(store.get(id));
         if (raw === undefined) throw new NotFoundError("visualisation", id);
@@ -301,6 +313,89 @@ export class IndexedDbStorage implements VizoraStorage {
       this.bus.emit({ scope: "visualisations", id });
     },
   };
+
+  // ─── Version history ───────────────────────────────────────────────────────
+  versions: VizoraStorage["versions"] = {
+    list: async (visualisationId) => {
+      const metas = await this.tx([STORES.versionMeta], "readonly", (tx) => requestToPromise(tx.objectStore(STORES.versionMeta).index("byVisualisation").getAll(visualisationId)));
+      return (metas as VersionMeta[]).sort((a, b) => b.keptAt.localeCompare(a.keptAt) || b.revision - a.revision);
+    },
+    get: async (id) => {
+      const [meta, doc] = await this.tx([STORES.versionMeta, STORES.versionDocs], "readonly", async (tx) =>
+        Promise.all([requestToPromise(tx.objectStore(STORES.versionMeta).get(id)), requestToPromise(tx.objectStore(STORES.versionDocs).get(id))]),
+      );
+      if (!meta || !doc) return undefined;
+      // Validated like everything else read back, so a damaged or old version fails clearly instead of loading wrongly.
+      return { meta: meta as VersionMeta, document: parseVisualisation((doc as { document: unknown }).document) };
+    },
+    snapshot: async (visualisationId, reason) => {
+      const meta = await this.tx([STORES.visualisations, ...VERSION_STORES], "readwrite", async (tx) => {
+        const raw = await requestToPromise(tx.objectStore(STORES.visualisations).get(visualisationId));
+        if (raw === undefined) throw new NotFoundError("visualisation", visualisationId);
+        return this.recordVersion(tx, fromStored(raw), reason, true, nowIso());
+      });
+      this.bus.emit({ scope: "visualisations", id: visualisationId });
+      return meta;
+    },
+    delete: async (id) => {
+      await this.tx([...VERSION_STORES], "readwrite", async (tx) => {
+        await requestToPromise(tx.objectStore(STORES.versionMeta).delete(id));
+        await requestToPromise(tx.objectStore(STORES.versionDocs).delete(id));
+      });
+      this.bus.emit({ scope: "visualisations" });
+    },
+  };
+
+  /**
+   * Keep `record` (the state about to be replaced) as a version if it is time: there is none yet, the
+   * newest is at least five minutes older, or `force` says so. Then trim to the limits. Runs inside the
+   * caller's transaction, so a version and the save that caused it succeed or fail together.
+   */
+  private async recordVersion(tx: IDBTransaction, record: VisualisationRecord, reason: VersionReason, force: boolean, now: string): Promise<VersionMeta | undefined> {
+    const metaStore = tx.objectStore(STORES.versionMeta);
+    const existing = ((await requestToPromise(metaStore.index("byVisualisation").getAll(record.id))) as VersionMeta[]).sort((a, b) => b.keptAt.localeCompare(a.keptAt) || b.revision - a.revision);
+    const id = `${record.id}:${record.revision}`;
+    if (existing.some((v) => v.id === id)) return existing.find((v) => v.id === id);
+    const savedAt = record.document.updatedAt;
+    const newest = existing[0];
+    if (!force && newest && Date.parse(now) - Date.parse(newest.keptAt) < VERSION_GAP_MS) return undefined;
+    const doc = record.document;
+    const meta: VersionMeta = {
+      id,
+      visualisationId: record.id,
+      revision: record.revision,
+      savedAt,
+      keptAt: now,
+      title: doc.title,
+      type: doc.type,
+      items: doc.nodes.length,
+      rows: doc.data.datasets.reduce((n, d) => n + d.rows.length, 0),
+      bytes: JSON.stringify(doc).length,
+      reason,
+    };
+    await requestToPromise(metaStore.put(meta));
+    await requestToPromise(tx.objectStore(STORES.versionDocs).put({ id, document: doc }));
+    // Trim: newest 20, and within the size budget, but always keep at least the newest.
+    const kept = [meta, ...existing];
+    let total = 0;
+    for (let i = 0; i < kept.length; i++) {
+      total += kept[i]!.bytes;
+      if (i > 0 && (i >= MAX_VERSIONS || total > MAX_VERSION_BYTES)) {
+        await requestToPromise(metaStore.delete(kept[i]!.id));
+        await requestToPromise(tx.objectStore(STORES.versionDocs).delete(kept[i]!.id));
+      }
+    }
+    return meta;
+  }
+
+  private async dropVersions(tx: IDBTransaction, visualisationId: string): Promise<void> {
+    const metaStore = tx.objectStore(STORES.versionMeta);
+    const keys = await requestToPromise(metaStore.index("byVisualisation").getAllKeys(visualisationId));
+    for (const key of keys) {
+      await requestToPromise(metaStore.delete(key));
+      await requestToPromise(tx.objectStore(STORES.versionDocs).delete(key));
+    }
+  }
 
   // ─── Backup ────────────────────────────────────────────────────────────────
   backup: VizoraStorage["backup"] = {
@@ -410,9 +505,10 @@ export class IndexedDbStorage implements VizoraStorage {
   // ─── Maintenance ───────────────────────────────────────────────────────────
   data: VizoraStorage["data"] = {
     stats: async () => {
-      const [projects, visualisations] = await this.tx([STORES.projects, STORES.visualisations], "readonly", async (tx) =>
-        Promise.all([requestToPromise(tx.objectStore(STORES.projects).getAll()), requestToPromise(tx.objectStore(STORES.visualisations).getAll())]),
+      const [projects, visualisations, versionMetas] = await this.tx([STORES.projects, STORES.visualisations, STORES.versionMeta], "readonly", async (tx) =>
+        Promise.all([requestToPromise(tx.objectStore(STORES.projects).getAll()), requestToPromise(tx.objectStore(STORES.visualisations).getAll()), requestToPromise(tx.objectStore(STORES.versionMeta).getAll())]),
       );
+      const versionBytes = (versionMetas as { bytes?: number }[]).reduce((a, m) => a + (typeof m.bytes === "number" ? m.bytes : 0), 0);
       const names = new Map<string, string>();
       let bytes = 0;
       for (const p of projects) {
@@ -454,16 +550,20 @@ export class IndexedDbStorage implements VizoraStorage {
         projects: projects.length,
         visualisations: visualisations.length,
         datasets,
-        bytes,
+        versions: versionMetas.length,
+        versionBytes,
+        bytes: bytes + versionBytes,
         perProject: [...per.values()].sort((a, b) => b.bytes - a.bytes),
         largest: largest.sort((a, b) => b.bytes - a.bytes).slice(0, 5),
       };
     },
 
     clearAll: async () => {
-      await this.tx([STORES.projects, STORES.visualisations], "readwrite", async (tx) => {
+      await this.tx([STORES.projects, STORES.visualisations, ...VERSION_STORES], "readwrite", async (tx) => {
         await requestToPromise(tx.objectStore(STORES.visualisations).clear());
         await requestToPromise(tx.objectStore(STORES.projects).clear());
+        await requestToPromise(tx.objectStore(STORES.versionMeta).clear());
+        await requestToPromise(tx.objectStore(STORES.versionDocs).clear());
       });
       this.bus.emit({ scope: "all" });
     },

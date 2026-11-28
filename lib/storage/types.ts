@@ -4,8 +4,31 @@ import type {
   VisualisationIR,
   VisualisationRecord,
   VisualisationSummary,
+  VisualisationType,
 } from "@/types/visualisation";
 import type { ChangeListener } from "./change-bus";
+
+export type VersionReason = "auto" | "manual" | "before-restore";
+
+/** One earlier saved state of a visualisation, without its document. */
+export interface VersionMeta {
+  id: string;
+  visualisationId: string;
+  /** The revision this state was saved as. */
+  revision: number;
+  /** When that state was last saved. */
+  savedAt: string;
+  /** When this version was kept (a later moment than savedAt). */
+  keptAt: string;
+  title: string;
+  type: VisualisationType;
+  /** Items on the canvas (nodes), and rows of data, so versions can be told apart at a glance. */
+  items: number;
+  rows: number;
+  /** Approximate size of the stored document. */
+  bytes: number;
+  reason: VersionReason;
+}
 
 /**
  * Persistence contract. The app depends only on this interface, never on
@@ -48,6 +71,19 @@ export interface VizoraStorage {
      * instead of guessing, so nothing is silently dropped or reordered wrongly.
      */
     reorder(projectId: string, ids: string[]): Promise<void>;
+    delete(id: string): Promise<void>;
+  };
+  /**
+   * Version history, kept in this browser only (it is not part of backups). A version is saved
+   * automatically when a save comes at least five minutes after the last one, so a long editing
+   * session leaves a trail without a copy per keystroke; the newest 20 are kept, within a size limit.
+   */
+  versions: {
+    /** Newest first. */
+    list(visualisationId: string): Promise<VersionMeta[]>;
+    get(id: string): Promise<{ meta: VersionMeta; document: VisualisationIR } | undefined>;
+    /** Keep the visualisation as it is saved right now, whatever the five-minute rule says. */
+    snapshot(visualisationId: string, reason: Exclude<VersionReason, "auto">): Promise<VersionMeta | undefined>;
     delete(id: string): Promise<void>;
   };
   backup: {

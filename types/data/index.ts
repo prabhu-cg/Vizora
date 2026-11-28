@@ -20,6 +20,9 @@ export interface StorageStats {
   projects: number;
   visualisations: number;
   datasets: number;
+  /** Saved earlier versions of visualisations, kept in this browser only. */
+  versions: number;
+  versionBytes: number;
   /** Approximate size of everything Vizora stores, measured from the stored records. */
   bytes: number;
   perProject: { id: string; name: string; visualisations: number; bytes: number }[];

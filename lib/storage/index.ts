@@ -1,7 +1,7 @@
 export * from "./errors";
 export * from "./types";
 export * from "./change-bus";
-export { IndexedDbStorage } from "./indexeddb-storage";
+export { IndexedDbStorage, VERSION_GAP_MS, MAX_VERSIONS } from "./indexeddb-storage";
 export { serializeBackup, backupFilename, projectBackupFilename, parseBackupText } from "./backup-file";
 export { compareByCustomOrder, nextOrder } from "./order";
 
