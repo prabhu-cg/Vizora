@@ -1,23 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, FolderInput, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
-import { ExportMenuItems } from "@/components/library/export-menu-items";
 import { RecencyBadge } from "@/components/library/recency-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TYPE_META } from "@/components/visualisations/type-meta";
+import { hasActions, VisualisationMenu, type RowActions } from "./visualisation-menu";
 import type { VisualisationSummary } from "@/types/visualisation";
 
-export interface RowActions {
-  onRename?: (v: VisualisationSummary) => void;
-  onDuplicate?: (v: VisualisationSummary) => void;
-  onMove?: (v: VisualisationSummary) => void;
-  onDelete?: (v: VisualisationSummary) => void;
-  /** Include an export submenu that loads this visualisation on open. */
-  exports?: boolean;
-}
+export type { RowActions };
 
 export interface RowReorder {
   position: number;
@@ -30,7 +22,7 @@ export interface RowReorder {
 export function VisualisationRow({ item, context, actions, reorder }: { item: VisualisationSummary; context?: string; actions?: RowActions; reorder?: RowReorder }) {
   const meta = TYPE_META[item.type];
   const Icon = meta.icon;
-  const hasMenu = actions && (actions.onRename || actions.onDuplicate || actions.onMove || actions.onDelete || actions.exports);
+  const hasMenu = hasActions(actions);
   return (
     <li className={`relative flex items-center gap-3 rounded-card border border-border bg-card p-3 transition-colors hover:border-primary sm:p-4 ${hasMenu ? "pr-14 sm:pr-16" : ""}`}>
       {reorder && (
@@ -59,32 +51,9 @@ export function VisualisationRow({ item, context, actions, reorder }: { item: Vi
           <RecencyBadge iso={item.updatedAt} />
         </p>
       </div>
-      {hasMenu && (
+      {hasActions(actions) && (
         <div className="absolute right-2 top-1/2 z-10 -translate-y-1/2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={`Actions for ${item.title}`}>
-                <MoreHorizontal aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              {actions.onRename && <DropdownMenuItem onSelect={() => actions.onRename!(item)}><Pencil aria-hidden="true" /> Rename</DropdownMenuItem>}
-              {actions.onDuplicate && <DropdownMenuItem onSelect={() => actions.onDuplicate!(item)}><Copy aria-hidden="true" /> Duplicate</DropdownMenuItem>}
-              {actions.onMove && <DropdownMenuItem onSelect={() => actions.onMove!(item)}><FolderInput aria-hidden="true" /> Move to another project…</DropdownMenuItem>}
-              {actions.exports && (
-                <>
-                  <DropdownMenuSeparator />
-                  <ExportMenuItems visualisationId={item.id} />
-                </>
-              )}
-              {actions.onDelete && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem destructive onSelect={() => actions.onDelete!(item)}><Trash2 aria-hidden="true" /> Delete</DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <VisualisationMenu item={item} actions={actions} />
         </div>
       )}
     </li>

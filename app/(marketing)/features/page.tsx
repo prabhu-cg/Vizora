@@ -17,6 +17,7 @@ const byId = (list: Capability[], id: string) => list.find((c) => c.id === id)!;
 // Order follows the product story: generate, draw, map, plan, chart, combine, refine, organise, export.
 const SECTIONS: { cap: Capability; heading?: string }[] = [
   { cap: byId(WORKSPACE_FEATURES, "generation") },
+  { cap: byId(CAPABILITIES, "fromtable") },
   { cap: byId(CAPABILITIES, "diagrams") },
   { cap: byId(CAPABILITIES, "mindmaps") },
   { cap: byId(CAPABILITIES, "orgcharts") },

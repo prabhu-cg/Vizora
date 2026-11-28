@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, Download, Repeat2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Repeat2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -17,6 +17,7 @@ import { useRequiredStorage } from "@/hooks/use-storage";
 import { ENGINE_TYPES, isEngineType, type EngineType } from "@/lib/engine";
 import { copyEmbedCode, downloadBlob } from "@/lib/export";
 import { errorMessage, notify } from "@/lib/notify";
+import { MakeDiagramDrawer } from "@/features/diagram-from-table/make-diagram-drawer";
 import { exportManager } from "@/services";
 import type { VisualisationIR } from "@/types/visualisation";
 
@@ -44,6 +45,8 @@ export function WorkspaceHeader({
   const [draft, setDraft] = useState(doc.title);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [making, setMaking] = useState(false);
+  const canMakeDiagram = !isEngineType(doc.type) && doc.data.datasets.some((d) => d.rows.length > 0);
   const exporters = exportManager.available(doc);
 
   const changeTitle = (value: string) => {
@@ -117,6 +120,12 @@ export function WorkspaceHeader({
       <SaveStatus state={save} />
 
       <div className="flex flex-wrap items-center gap-2">
+        {canMakeDiagram && (
+          <Button variant="outline" size="sm" onClick={() => setMaking(true)}>
+            <Wand2 aria-hidden="true" /> <span className="hidden sm:inline">Make a diagram</span>
+            <span className="sr-only sm:hidden">Make a diagram</span>
+          </Button>
+        )}
         {isEngineType(doc.type) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -175,6 +184,7 @@ export function WorkspaceHeader({
           </DropdownMenu>
         )}
       </div>
+      {canMakeDiagram && <MakeDiagramDrawer open={making} onOpenChange={setMaking} datasets={doc.data.datasets.filter((d) => d.rows.length > 0)} projectId={projectId} />}
     </header>
   );
 }

@@ -251,12 +251,12 @@ describe("Project page", () => {
     const { s, product, roadmap } = await seed();
     renderWith(s, <ProjectView projectId={product.id} />);
     await waitFor(() => expect(rowTitles()).toEqual(["Onboarding flow", "Roadmap", "Revenue"]));
-    expect(screen.getByRole("button", { name: "Move “Onboarding flow” up" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move “Revenue” down" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Move “Revenue” up" }));
+    expect(screen.getByRole("button", { name: "Move “Onboarding flow” earlier" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move “Revenue” later" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Move “Revenue” earlier" }));
     await waitFor(() => expect(rowTitles()).toEqual(["Onboarding flow", "Revenue", "Roadmap"]));
     expect(screen.getByRole("status")).toHaveTextContent("Moved “Revenue” to position 2 of 3.");
-    await userEvent.click(screen.getByRole("button", { name: "Move “Roadmap” up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move “Roadmap” earlier" }));
     await waitFor(() => expect(rowTitles()).toEqual(["Onboarding flow", "Roadmap", "Revenue"]));
     // persisted, not just on screen
     const order = (await s.visualisations.listByProject(product.id)).sort((a, b) => a.order! - b.order!).map((v) => v.title);
@@ -269,11 +269,11 @@ describe("Project page", () => {
     renderWith(s, <ProjectView projectId={product.id} />);
     await screen.findByRole("list", { name: "Visualisations" });
     await userEvent.selectOptions(screen.getByLabelText("Sort"), "name");
-    expect(screen.queryByRole("button", { name: /Move “.*” up/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Move “.*” earlier/ })).toBeNull();
     expect(screen.getByText(/Choose “My order” to rearrange/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Sort"), "custom");
     await userEvent.type(screen.getByRole("searchbox", { name: "Search this project" }), "road");
-    expect(screen.queryByRole("button", { name: /Move “.*” up/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Move “.*” earlier/ })).toBeNull();
     expect(screen.getByText(/Clear the search to rearrange/)).toBeInTheDocument();
   });
 

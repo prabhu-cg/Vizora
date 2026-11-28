@@ -24,7 +24,7 @@ import { errorMessage, notify } from "@/lib/notify";
 import type { VisualisationSummary } from "@/types/visualisation";
 import { NewVisualisationDialog } from "./new-visualisation-dialog";
 import { ProjectFormDialog } from "./project-form-dialog";
-import { VisualisationRow } from "./visualisation-row";
+import { VisualisationCard } from "./visualisation-card";
 
 const isSort = (v: unknown): v is VisualisationSort => typeof v === "string" && v in VISUALISATION_SORTS;
 const date = (iso: string) => new Date(iso).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
@@ -150,19 +150,19 @@ export function ProjectView({ projectId }: { projectId: string }) {
             <SortSelect label="Sort" value={sort} onChange={setSort} options={VISUALISATION_SORTS} />
           </div>
           <p className="mb-3 text-xs text-muted-foreground">
-            {reorderable ? "Use the arrows to put them in the order you want." : query.trim() ? "Clear the search to rearrange." : "Choose “My order” to rearrange."}
+            {reorderable ? "Use the arrows on each card to put them in the order you want." : query.trim() ? "Clear the search to rearrange." : "Choose “My order” to rearrange."}
           </p>
           <div role="status" aria-live="polite" className="sr-only">{announce}</div>
           {shown.length === 0 ? (
             <EmptyState icon={SearchX} title="No matches" description={`Nothing in this project matches “${query.trim()}”.`} action={<Button variant="outline" onClick={() => setQuery("")}>Clear search</Button>} />
           ) : (
-            <ul className="grid gap-3" aria-label="Visualisations">
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Visualisations">
               {shown.map((v, i) => (
-                <VisualisationRow
+                <VisualisationCard
                   key={v.id}
                   item={v}
                   actions={{ onRename: setRenaming, onDuplicate: duplicate, onMove: setMoving, onDelete: setDeleting, exports: true }}
-                  reorder={reorderable ? { position: i + 1, total: shown.length, onUp: () => void reorder(v.id, -1), onDown: () => void reorder(v.id, 1) } : undefined}
+                  reorder={reorderable ? { position: i + 1, total: shown.length, onEarlier: () => void reorder(v.id, -1), onLater: () => void reorder(v.id, 1) } : undefined}
                 />
               ))}
             </ul>

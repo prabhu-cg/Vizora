@@ -98,6 +98,28 @@ export function SequenceVisual(props: P) {
   );
 }
 
+export function FromtableVisual(props: P) {
+  // A small spreadsheet on the left becomes a tree on the right.
+  const rows = [38, 56, 74, 92];
+  return (
+    <Svg {...props}>
+      <rect x="14" y="20" width="92" height="92" rx="8" className={BOX} />
+      <rect x="14" y="20" width="92" height="18" rx="8" className="fill-muted" />
+      {[44, 76].map((x) => <line key={x} x1={x} y1="20" x2={x} y2="112" className="stroke-border-strong" strokeWidth={1} />)}
+      {rows.map((y) => <line key={y} x1="14" y1={y + 18} x2="106" y2={y + 18} className="stroke-border-strong" strokeWidth={1} />)}
+      {["Name", "Boss", "Role"].map((t, i) => <text key={t} x={22 + i * 31} y="33" className={TXT}>{t}</text>)}
+      {rows.map((y, r) => [0, 1, 2].map((c) => <rect key={`${r}-${c}`} x={20 + c * 31} y={y + 5} width={r === 0 && c === 1 ? 0 : 20} height="6" rx="3" className="fill-muted-foreground/40" />))}
+      <path d="M118 66 H134" className="stroke-primary" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      <path d="M130 60 L138 66 L130 72 Z" className="fill-primary" />
+      <rect x="170" y="22" width="52" height="22" rx="7" className={ACCENT} />
+      <path d="M196 44 V54 H162 V62 M196 54 H230 V62 M196 54 V62" fill="none" className="stroke-border-strong" strokeWidth={1.5} />
+      {[162, 196, 230].map((x) => <rect key={x} x={x - 15} y="62" width="30" height="20" rx="7" className={BOX} />)}
+      <path d="M162 82 V92 M162 92 H148 V98 M162 92 H176 V98" fill="none" className="stroke-border-strong" strokeWidth={1.5} />
+      {[148, 176].map((x) => <rect key={x} x={x - 12} y="98" width="24" height="18" rx="6" className={BOX} />)}
+    </Svg>
+  );
+}
+
 export function SankeyVisual(props: P) {
   // Flows are thick, translucent bands between stage bars; band width is the size of the flow.
   const band = (y1: number, y2: number, x1: number, x2: number, w: number, accent = false) => (
@@ -243,6 +265,7 @@ const VISUALS: Record<VisualKind, (p: P) => React.JSX.Element> = {
   orgchart: OrgchartVisual,
   sequence: SequenceVisual,
   sankey: SankeyVisual,
+  fromtable: FromtableVisual,
   conceptmap: ConceptmapVisual,
   timeline: TimelineVisual,
   chart: ChartVisual,
@@ -254,6 +277,7 @@ const LABELS: Record<VisualKind, string> = {
   mindmap: "Illustration of a mind map branching from one topic",
   orgchart: "Illustration of an org chart with one head, three managers and two reports",
   sequence: "Illustration of a sequence diagram with three participants and three messages",
+  fromtable: "Illustration of a small spreadsheet turning into an org chart",
   sankey: "Illustration of a Sankey chart: flows of different widths between three columns of stages",
   conceptmap: "Illustration of a concept map with labelled links",
   timeline: "Illustration of a timeline with five milestones",

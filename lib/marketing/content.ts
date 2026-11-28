@@ -11,7 +11,7 @@ export const AVAILABILITY_LABEL: Record<Availability, string> = {
   planned: "Planned",
 };
 
-export type VisualKind = "flowchart" | "mindmap" | "orgchart" | "sequence" | "sankey" | "conceptmap" | "timeline" | "chart" | "dashboard";
+export type VisualKind = "flowchart" | "mindmap" | "orgchart" | "sequence" | "sankey" | "fromtable" | "conceptmap" | "timeline" | "chart" | "dashboard";
 
 export interface Capability {
   id: string;
@@ -127,6 +127,20 @@ export const CAPABILITIES: Capability[] = [
       "Table view: your data as a sortable, searchable, filterable table, with chosen columns in your order, numbers shown as percentages or currency, and shaded numbers (colour scale or data bars); export it as CSV or an image of the first 40 rows",
     ],
     next: ["Gantt task dependencies", "Further chart types", "Older spreadsheet formats such as .xls"],
+  },
+  {
+    id: "fromtable",
+    title: "Diagrams from spreadsheets",
+    status: "available",
+    visual: "fromtable",
+    summary: "Turn the rows you already keep in Excel or a CSV into a diagram: an org chart from a manager column, a timeline from dates.",
+    today: [
+      "Import a spreadsheet, then choose Make a diagram: an org chart, mind map, timeline, flowchart, concept map or sequence diagram",
+      "Vizora suggests the kind and the columns from your headers; you can change either and see what you will get before anything is created",
+      "It says what it had to fix: a manager with no row of their own gets a box, a reporting loop is broken, rows with no date go at the end",
+      "The result is a normal diagram you can edit like any other. It is a separate copy, so changing the spreadsheet later does not change it",
+    ],
+    next: ["Keeping a diagram in step with its spreadsheet", "Swimlanes from a column"],
   },
   {
     id: "flows",
