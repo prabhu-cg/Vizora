@@ -98,7 +98,7 @@ export function ChartConfigPanel({
   const cols = dataset?.columns ?? [];
   const numeric = cols.filter((c) => c.type === "number");
   const kind = config.kind;
-  const numericX = kind === "scatter" || kind === "histogram";
+  const numericX = kind === "scatter" || kind === "histogram" || kind === "bubble";
   const needsMeasure = kind !== "histogram" && config.aggregation !== "count";
   const set = <K extends keyof ChartConfig>(k: K, v: ChartConfig[K], key?: string) => onChange((c) => ({ ...c, [k]: v }), key ?? `chart:${String(k)}`);
   const xCol = cols.find((c) => c.key === config.x);
@@ -134,13 +134,26 @@ export function ChartConfigPanel({
             </Select>
           </Field>
         )}
-        <Field label={kind === "scatter" ? "X axis (numeric)" : kind === "histogram" ? "Column to count (numeric)" : kind === "pie" || kind === "donut" || kind === "treemap" ? "Categories" : kind === "funnel" ? "Stages" : kind === "boxplot" ? "Group by (optional)" : kind === "kpi" ? "Compare by date (optional)" : kind === "gantt" ? "Task name" : "X axis (categories)"} htmlFor={`${id}-x`}>
+        <Field label={kind === "scatter" || kind === "bubble" ? "X axis (numeric)" : kind === "waterfall" ? "Steps" : kind === "histogram" ? "Column to count (numeric)" : kind === "pie" || kind === "donut" || kind === "treemap" ? "Categories" : kind === "funnel" ? "Stages" : kind === "boxplot" ? "Group by (optional)" : kind === "kpi" ? "Compare by date (optional)" : kind === "gantt" ? "Task name" : "X axis (categories)"} htmlFor={`${id}-x`}>
           <Select id={`${id}-x`} value={config.x ?? ""} onChange={(e) => set("x", e.target.value || undefined, "chart:x")}>
             <option value="">{kind === "kpi" ? "None: show the overall figure" : "Choose a column"}</option>
             {(numericX ? numeric : kind === "kpi" ? cols.filter((c) => c.type === "date") : cols).map((c) => <option key={c.key} value={c.key}>{c.label} ({c.type})</option>)}
           </Select>
         </Field>
 
+        {kind === "bubble" && (
+          <>
+            {([["Y axis (numeric)", 0], ["Bubble size (numeric)", 1]] as const).map(([label, i]) => (
+              <Field key={label} label={label} htmlFor={`${id}-b${i}`} hint={i === 1 ? "Bigger values draw bigger bubbles. Negative values are left out." : undefined}>
+                <Select id={`${id}-b${i}`} value={config.y[i] ?? ""} onChange={(e) => onChange((c) => { const y = [...c.y]; y[i] = e.target.value; return { ...c, y: y.filter((v, j) => v || j < i) }; }, "chart:y")}>
+                  <option value="">Choose a numeric column</option>
+                  {numeric.filter((c) => c.key !== config.x).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                </Select>
+              </Field>
+            ))}
+            {numeric.length < 3 && <p className="text-xs text-muted-foreground">A bubble chart needs three numeric columns: two for position and one for size.</p>}
+          </>
+        )}
         {kind === "gantt" && (
           <>
             {([["Start date", 0], ["End date", 1]] as const).map(([label, i]) => (
@@ -155,13 +168,13 @@ export function ChartConfigPanel({
           </>
         )}
 
-        {kind !== "histogram" && kind !== "gantt" && (
+        {kind !== "histogram" && kind !== "gantt" && kind !== "bubble" && (
           <fieldset className="grid gap-1">
             <legend className="mb-1 text-sm font-medium text-foreground">{kind === "scatter" ? "Y axis (numeric)" : "Measures (numbers to plot)"}</legend>
             {numeric.length === 0 && <p className="text-xs text-muted-foreground">This dataset has no numeric columns. Use Count, or change a column&apos;s type when importing.</p>}
             {numeric.map((c) => {
               const on = config.y.includes(c.key);
-              const single = kind === "scatter" || kind === "pie" || kind === "donut" || kind === "treemap" || kind === "heatmap" || kind === "funnel" || kind === "boxplot" || kind === "kpi";
+              const single = kind === "scatter" || kind === "pie" || kind === "donut" || kind === "treemap" || kind === "heatmap" || kind === "funnel" || kind === "boxplot" || kind === "kpi" || kind === "waterfall";
               return (
                 <Check key={c.key} id={`${id}-y-${c.key}`} checked={on} onChange={(v) => onChange((cur) => ({ ...cur, y: single ? (v ? [c.key] : []) : v ? [...cur.y, c.key] : cur.y.filter((k) => k !== c.key) }), "chart:y")}>
                   {c.label}
@@ -187,8 +200,8 @@ export function ChartConfigPanel({
           </fieldset>
         )}
 
-        {kind !== "histogram" && kind !== "pie" && kind !== "donut" && kind !== "funnel" && kind !== "boxplot" && kind !== "kpi" && (
-          <Field label={kind === "heatmap" ? "Second axis (categories)" : kind === "gantt" ? "Colour by (optional)" : "Series (split by)"} htmlFor={`${id}-s`} hint={kind === "heatmap" ? "Becomes the vertical axis." : kind === "gantt" ? "Tasks in the same group share a colour, such as a team or phase." : "Optional. Splits the measure into one series per value."}>
+        {kind !== "histogram" && kind !== "pie" && kind !== "donut" && kind !== "funnel" && kind !== "boxplot" && kind !== "kpi" && kind !== "waterfall" && (
+          <Field label={kind === "heatmap" ? "Second axis (categories)" : kind === "gantt" || kind === "bubble" ? "Colour by (optional)" : "Series (split by)"} htmlFor={`${id}-s`} hint={kind === "heatmap" ? "Becomes the vertical axis." : kind === "bubble" ? "Bubbles in the same group share a colour." : kind === "gantt" ? "Tasks in the same group share a colour, such as a team or phase." : "Optional. Splits the measure into one series per value."}>
             <Select id={`${id}-s`} value={config.series ?? ""} onChange={(e) => set("series", e.target.value || undefined, "chart:series")}>
               <option value="">None</option>
               {cols.filter((c) => c.type !== "number" && c.key !== config.x).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -196,19 +209,25 @@ export function ChartConfigPanel({
           </Field>
         )}
 
-        {kind !== "scatter" && kind !== "histogram" && kind !== "boxplot" && kind !== "gantt" && (
+        {kind !== "scatter" && kind !== "histogram" && kind !== "boxplot" && kind !== "gantt" && kind !== "bubble" && (
           <Field label="Aggregation" htmlFor={`${id}-a`} hint={config.aggregation === "count" ? "Counts rows in each group." : needsMeasure ? "How rows in the same group combine." : undefined}>
             <Select id={`${id}-a`} value={config.aggregation} onChange={(e) => set("aggregation", e.target.value as ChartConfig["aggregation"], "chart:agg")}>
               {AGGREGATIONS.map((a) => <option key={a} value={a}>{AGG_LABEL[a]}</option>)}
             </Select>
           </Field>
         )}
-        {xCol?.type === "date" && kind !== "scatter" && kind !== "histogram" && kind !== "gantt" && (
+        {xCol?.type === "date" && kind !== "scatter" && kind !== "histogram" && kind !== "gantt" && kind !== "bubble" && (
           <Field label={kind === "kpi" ? "Period to compare" : "Group dates by"} htmlFor={`${id}-t`}>
             <Select id={`${id}-t`} value={config.timeBucket} onChange={(e) => set("timeBucket", e.target.value as ChartConfig["timeBucket"], "chart:bucket")}>
               {TIME_BUCKETS.map((b) => <option key={b} value={b}>{b === "none" ? "Exact date" : b[0]!.toUpperCase() + b.slice(1)}</option>)}
             </Select>
           </Field>
+        )}
+        {kind === "waterfall" && (
+          <>
+            <Check id={`${id}-total`} checked={config.showTotal} onChange={(v) => set("showTotal", v)}>Add a final bar with the total</Check>
+            <p className="text-xs text-muted-foreground">Gains are green, losses red. Steps follow the data order, or date order for a date column. Each bar starts where the last one ended.</p>
+          </>
         )}
         {kind === "kpi" && (
           <div className="grid grid-cols-2 gap-3">
@@ -282,7 +301,7 @@ export function ChartConfigPanel({
         )}
       </Section>
 
-      {kind !== "scatter" && kind !== "histogram" && kind !== "heatmap" && kind !== "kpi" && kind !== "gantt" && (
+      {kind !== "scatter" && kind !== "histogram" && kind !== "heatmap" && kind !== "kpi" && kind !== "gantt" && kind !== "waterfall" && kind !== "bubble" && (
         <Section title="Sorting and limits">
           <Field label="Sort by" htmlFor={`${id}-sb`}>
             <Select id={`${id}-sb`} value={config.sort.by} onChange={(e) => onChange((c) => ({ ...c, sort: { ...c.sort, by: e.target.value as ChartConfig["sort"]["by"] } }), "chart:sortBy")}>

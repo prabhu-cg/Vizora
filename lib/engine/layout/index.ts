@@ -6,6 +6,7 @@ import { forceLayout } from "./force";
 import { layeredLayout, type LNode } from "./layered";
 import { measureNode } from "./size";
 import { timelineLayout, type TimelineLayout } from "./timeline";
+import { sequenceGeometry } from "../sequence";
 import { orgLayout } from "./org";
 import { treeLayout } from "./tree";
 
@@ -38,6 +39,7 @@ export function applyLayout(input: VisualisationIR): VisualisationIR {
   const ln = lnodes(doc.nodes);
   const gap = { gapX: doc.layout.spacing.x, gapY: doc.layout.spacing.y };
   let positions = new Map<string, { x: number; y: number }>();
+  let sequenceHeight = 0;
 
   switch (doc.type) {
     case "mindmap":
@@ -62,6 +64,12 @@ export function applyLayout(input: VisualisationIR): VisualisationIR {
     case "timeline":
       positions = timelineGeometry(doc).positions;
       break;
+    case "sequence": {
+      const geo = sequenceGeometry(doc);
+      positions = new Map(geo.participants.map((p) => [p.id, { x: p.x - p.width / 2, y: 0 }]));
+      sequenceHeight = geo.height;
+      break;
+    }
     case "conceptmap":
       positions =
         doc.layout.algorithm === "force"
@@ -74,7 +82,10 @@ export function applyLayout(input: VisualisationIR): VisualisationIR {
 
   const nodes = doc.nodes.map((n) => {
     const p = positions.get(n.id);
-    return p ? { ...n, position: { x: Math.round(p.x), y: Math.round(p.y) } } : n;
+    if (!p) return n;
+    const placed = { ...n, position: { x: Math.round(p.x), y: Math.round(p.y) } };
+    // A participant's box and lifeline are one tall item, as tall as the conversation.
+    return doc.type === "sequence" ? { ...placed, size: { width: n.size?.width ?? 140, height: sequenceHeight } } : placed;
   });
   return { ...doc, nodes, layout: { ...doc.layout, algorithm: doc.layout.algorithm === "manual" ? defaultLayoutFor(doc.type).algorithm : doc.layout.algorithm } };
 }

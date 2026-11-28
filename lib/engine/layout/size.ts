@@ -29,6 +29,10 @@ export function measureNode(type: EngineType, node: Pick<IRNode, "type" | "label
     const descLines = ex.description ? wrapText(ex.description, textColumns(width), 3).length : 0;
     return { width, height: 22 + titleLines * LINE_H + (descLines ? descLines * 17 + 6 : 0) + 22 };
   }
+  if (type === "sequence") {
+    // A participant's box. Its height (box plus lifeline) depends on how many messages there are, so layout sets it.
+    return { width: Math.min(220, Math.max(120, Math.ceil(label.length * CHAR_W + 40))), height: 52 };
+  }
   if (type === "orgchart") {
     // A person's card: avatar, then the name with their role beneath. Wide enough that a short role stays on one line.
     const role = ex.description ?? "";

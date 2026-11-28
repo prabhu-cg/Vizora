@@ -67,6 +67,11 @@ export function useWorkspaceChrome(): Chrome {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Escape always leaves full screen, whatever has focus, unless a dialog or menu is open (it closes that first).
+      if (focus && e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) {
+        exitFocus();
+        return;
+      }
       const action = matchShortcut(e);
       if (!action || !shouldHandle(action, e.target, document)) return;
       if (action === "toggle-left") toggleLeft();

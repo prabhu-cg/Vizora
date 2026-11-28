@@ -80,7 +80,16 @@ export function EditorToolbar({
       <Divider />
 
       <Group label="Add">
-        {kinds.length > 1 ? (
+        {doc.type === "sequence" ? (
+          <>
+            <Button variant="outline" size="sm" onClick={() => session.add()}>
+              <Plus aria-hidden="true" /> Participant
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => session.addMessage()} disabled={doc.nodes.length === 0}>
+              <Plus aria-hidden="true" /> Message
+            </Button>
+          </>
+        ) : kinds.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">

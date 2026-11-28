@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addNode, assignLane, canDelete, isTreeType, deleteEdges, deleteNodes, duplicateNodes, moveNodes, connect, toggleCollapse, updateNode } from "@/lib/engine";
+import { addMessage as addMessageOp, addNode, applyLayout, assignLane, canDelete, isReply, isTreeType, moveMessage as moveMessageOp, moveParticipant as moveParticipantOp, setReply, deleteEdges, deleteNodes, duplicateNodes, moveNodes, connect, toggleCollapse, updateNode } from "@/lib/engine";
 import { mindTree } from "@/lib/engine/mindmap-tree";
 import type { UpdateOptions } from "@/features/visualisation/use-visualisation-editor";
 import type { IRViewport, VisualisationIR } from "@/types/visualisation";
@@ -24,6 +24,9 @@ export function useEditorSession(doc: VisualisationIR, update: Update) {
     docRef.current = doc;
     selRef.current = selection;
   });
+
+  /** Messages change how much room participants need, so lay the diagram out again. */
+  const settleSequence = (d: VisualisationIR) => applyLayout(d);
 
   const only = () => (selRef.current.nodes.length === 1 && selRef.current.edges.length === 0 ? selRef.current.nodes[0] : undefined);
 
@@ -49,6 +52,24 @@ export function useEditorSession(doc: VisualisationIR, update: Update) {
       }
     },
     [apply, focusNew],
+  );
+
+  /** A message from the selected participant (or the last one) to the next, or to itself if it is the only one. */
+  const addMessage = useCallback(
+    (from?: string, to?: string) => {
+      const d = docRef.current;
+      if (d.type !== "sequence" || d.nodes.length === 0) return;
+      const ids = d.nodes.map((n) => n.id);
+      const a = from ?? only() ?? ids[ids.length - 1]!;
+      const i = ids.indexOf(a);
+      const b = to ?? ids[(i + 1) % ids.length]!;
+      const r = addMessageOp(d, { from: a, to: b });
+      if (r.doc !== d) {
+        apply(settleSequence(r.doc));
+        setSelection({ nodes: [], edges: [r.id] });
+      }
+    },
+    [apply],
   );
 
   const addFirst = useCallback(() => add(isTreeType(docRef.current.type) ? "topic" : undefined, undefined), [add]);
@@ -106,6 +127,10 @@ export function useEditorSession(doc: VisualisationIR, update: Update) {
     addFirst,
     addItem: ({ kind, from, position }) => add(kind, from, position),
     addSibling,
+    addMessage,
+    moveMessage: (id, delta) => update((d) => applyLayout(moveMessageOp(d, id, delta))),
+    toggleReply: (id) => update((d) => { const e = d.edges.find((x) => x.id === id); return e ? setReply(d, id, !isReply(e)) : d; }),
+    moveParticipant: (id, delta) => update((d) => applyLayout(moveParticipantOp(d, id, delta))),
     duplicateSelection: duplicate,
     removeSelection: remove,
     selectAll,
@@ -116,7 +141,7 @@ export function useEditorSession(doc: VisualisationIR, update: Update) {
       update((d) => (d.viewport.x === vp.x && d.viewport.y === vp.y && d.viewport.zoom === vp.zoom ? d : { ...d, viewport: vp }), { history: false }),
   };
 
-  return { selection, setSelection, editingId, setEditingId, add, addFirst, addChildOf, addSibling, remove, duplicate, selectAll, ctx };
+  return { selection, setSelection, editingId, addMessage, setEditingId, add, addFirst, addChildOf, addSibling, remove, duplicate, selectAll, ctx };
 }
 
 export type EditorSession = ReturnType<typeof useEditorSession>;

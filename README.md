@@ -29,7 +29,7 @@ See `docs/deployment.md` (environment, deploy, security headers, logging, rollba
 Dashboard with recent projects and visualisations, search across both, sorting (remembered), recently-modified markers, project create/edit/duplicate/delete. Project pages with created/updated dates, contents, per-project search and sort, rename, duplicate, move to another project, reorder (accessible up/down controls), per-visualisation export and delete with confirmation. Workspace panels collapse (remembered), full-screen canvas (`F`; `[` and `]` toggle panels). Backups: whole library or a single project; import validates and previews first, lists what already exists, and offers keep-both or skip, never overwriting. Settings shows counts, approximate size and browser quota, and clearing all data needs a typed confirmation. Data is local to the browser; nothing is backed up unless you download a backup.
 
 ## Data visualisation engine (F3)
-Import Excel, CSV, TSV, JSON, pasted or typed data (all in the browser, originals untouched); 19 chart types (including number tiles and a Gantt schedule) with deterministic recommendations and reasons; full chart editing; dashboards with drag, resize and keyboard control; export to PNG, SVG, CSV, JSON and (dashboards) PDF. See `docs/data.md`.
+Import Excel, CSV, TSV, JSON, pasted or typed data (all in the browser, originals untouched); 21 chart types (including number tiles, a Gantt schedule, waterfall and bubble) with deterministic recommendations and reasons; full chart editing; dashboards with drag, resize and keyboard control; export to PNG, SVG, CSV, JSON and (dashboards) PDF. See `docs/data.md`.
 
 ## Core visualisation engine (F2)
 Flowcharts, mind maps, concept maps and timelines, created from pasted text (rule-based, no AI) or by hand; full editing with undo/redo, keyboard shortcuts, format switching with a change preview, and PNG / SVG / editable JSON export. See `docs/engine.md` for the rules, limits and IR conventions.
@@ -66,6 +66,9 @@ Text colours, ochre-on-tint, semantic colours and form-control borders (3:1) are
 
 ## Number tiles, Gantt and swimlanes
 Number tiles and the Gantt schedule are chart kinds (`kpi`, `gantt`), so they import, filter, export and sit on dashboards like any chart; "Add number tile" on a dashboard starts one from the first real measure. A number tile compares the latest month or year with the one before. The Gantt chart takes a task column plus start and end date columns (optionally coloured by group); it has no task dependencies. Swimlanes divide a flowchart into lanes (see `docs/engine.md`).
+
+## Sequence diagrams
+A `sequence` visualisation draws participants with lifelines and messages in time order (`lib/engine/sequence.ts`, see `docs/engine.md`). Write `Sender -> Receiver: text` per line (`-->` for a reply); edit participants and messages from the Inspector, toolbar or right-click menu. Not built: loops, alternatives, notes, numbering and activation bars.
 
 ## Org charts
 An `orgchart` visualisation is a top-down tree of people (`lib/engine/layout/org.ts`). Text like `Ada Lovelace - CEO` with indentation for reporting lines is read by the rule-based interpreter (also `Name (Role)` and `Name, Role`); "org chart" in the text selects the type, it is never guessed from an outline alone. It shares the mind map's tree editing (add report, move under, fold a team, delete with everyone beneath) and converts to and from a mind map.

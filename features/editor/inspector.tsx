@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  COLOR_KEYS, COLOR_LABEL, COLOR_VAR, MAX_LANES, NODE_KINDS, isTreeType, addLane, assignLane, canDelete, moveLane, readLanes, removeLane, renameLane, setLanes, canMoveEvent, connect, deleteEdges, getColor, getExtras, mindTree, moveEvent, moveSibling, reparent,
+  applyLayout, COLOR_KEYS, COLOR_LABEL, COLOR_VAR, MAX_LANES, NODE_KINDS, canMoveParticipant, isReply, isTreeType, setMessageEnds, addLane, assignLane, canDelete, moveLane, readLanes, removeLane, renameLane, setLanes, canMoveEvent, connect, deleteEdges, getColor, getExtras, mindTree, moveEvent, moveSibling, reparent,
   reparentTargets, reverseEdge, setStyle, toggleCollapse, updateEdge, updateNode,
   type ColorKey,
 } from "@/lib/engine";
@@ -182,7 +182,7 @@ function NodeForm({ node, doc, update, session }: { node: IRNode; doc: Visualisa
 
   return (
     <div className="grid gap-5">
-      <Field label={type === "orgchart" ? "Name" : "Text"} htmlFor={`${id}-l`}>
+      <Field label={type === "orgchart" || type === "sequence" ? "Name" : "Text"} htmlFor={`${id}-l`}>
         <RequiredTextArea id={`${id}-l`} value={node.label} onCommit={(v) => update((d) => updateNode(d, node.id, { label: v }), key("label"))} />
       </Field>
       <Field label={type === "orgchart" ? "Role or title" : "Description"} htmlFor={`${id}-d`} hint={type === "timeline" ? "Shown on the event card." : type === "orgchart" ? "Shown under the name on the card." : "Notes kept with this item."}>
@@ -205,7 +205,7 @@ function NodeForm({ node, doc, update, session }: { node: IRNode; doc: Visualisa
         </Field>
       )}
 
-      <ColourPicker value={getColor(node)} onChange={(c) => update((d) => setStyle(d, [node.id], c))} />
+      {type !== "sequence" && <ColourPicker value={getColor(node)} onChange={(c) => update((d) => setStyle(d, [node.id], c))} />}
 
       {type === "timeline" && (
         <>
@@ -250,11 +250,21 @@ function NodeForm({ node, doc, update, session }: { node: IRNode; doc: Visualisa
         </>
       )}
 
+      {type === "sequence" && (
+        <div className="grid gap-1.5">
+          <p className="text-sm font-medium text-foreground">Position</p>
+          <ButtonRow>
+            <Button variant="outline" size="sm" disabled={!canMoveParticipant(doc, node.id, -1)} onClick={() => session.ctx.moveParticipant(node.id, -1)}><ArrowLeftRight aria-hidden="true" /> Move left</Button>
+            <Button variant="outline" size="sm" disabled={!canMoveParticipant(doc, node.id, 1)} onClick={() => session.ctx.moveParticipant(node.id, 1)}><ArrowLeftRight aria-hidden="true" /> Move right</Button>
+          </ButtonRow>
+        </div>
+      )}
+
       {(type === "flowchart" || type === "conceptmap") && <Connections node={node} doc={doc} update={update} />}
 
       <ButtonRow>
-        <Button variant="outline" size="sm" onClick={() => session.addChildOf(node.id)}>
-          {type === "mindmap" ? "Add child branch" : type === "orgchart" ? "Add a report" : type === "timeline" ? "Add event after" : "Add connected item"}
+        <Button variant="outline" size="sm" onClick={() => (type === "sequence" ? session.addMessage(node.id) : session.addChildOf(node.id))}>
+          {type === "sequence" ? "Add message from here" : type === "mindmap" ? "Add child branch" : type === "orgchart" ? "Add a report" : type === "timeline" ? "Add event after" : "Add connected item"}
         </Button>
         <Button variant="outline" size="sm" onClick={session.duplicate}><Copy aria-hidden="true" /> Duplicate</Button>
         <Button variant="destructive" size="sm" disabled={!canDelete(doc, [node.id])} onClick={session.remove}><Trash2 aria-hidden="true" /> Delete</Button>
@@ -263,21 +273,57 @@ function NodeForm({ node, doc, update, session }: { node: IRNode; doc: Visualisa
   );
 }
 
+/** Who sends and receives a message, whether it is a reply, and where it falls in time. */
+function SequenceMessageFields({ edge, doc, update, session }: { edge: IREdge; doc: VisualisationIR; update: Update; session: EditorSession }) {
+  const id = useId();
+  const index = doc.edges.findIndex((e) => e.id === edge.id);
+  return (
+    <>
+      <p className="text-sm text-body">Message <strong>{index + 1}</strong> of {doc.edges.length}, in time order.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="From" htmlFor={`${id}-from`}>
+          <Select id={`${id}-from`} value={edge.source} onChange={(e) => update((d) => applyLayout(setMessageEnds(d, edge.id, { from: e.target.value })))}>
+            {doc.nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="To" htmlFor={`${id}-to`}>
+          <Select id={`${id}-to`} value={edge.target} onChange={(e) => update((d) => applyLayout(setMessageEnds(d, edge.id, { to: e.target.value })))}>
+            {doc.nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+          </Select>
+        </Field>
+      </div>
+      {edge.source === edge.target && <p className="-mt-3 text-xs text-muted-foreground">Sending to itself draws a small loop.</p>}
+      <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
+        <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={isReply(edge)} onChange={() => session.ctx.toggleReply(edge.id)} />
+        A reply (drawn dashed)
+      </label>
+      <ButtonRow>
+        <Button variant="outline" size="sm" disabled={index <= 0} onClick={() => session.ctx.moveMessage(edge.id, -1)}><ArrowUp aria-hidden="true" /> Earlier</Button>
+        <Button variant="outline" size="sm" disabled={index === doc.edges.length - 1} onClick={() => session.ctx.moveMessage(edge.id, 1)}><ArrowDown aria-hidden="true" /> Later</Button>
+      </ButtonRow>
+    </>
+  );
+}
+
 function EdgeForm({ edge, doc, update, session }: { edge: IREdge; doc: VisualisationIR; update: Update; session: EditorSession }) {
   const id = useId();
   const name = (nid: string) => doc.nodes.find((n) => n.id === nid)?.label ?? "(missing)";
   return (
     <div className="grid gap-5">
-      <p className="text-sm text-body">From <strong>{name(edge.source)}</strong> to <strong>{name(edge.target)}</strong></p>
-      <Field label={doc.type === "conceptmap" ? "Relationship" : "Label"} htmlFor={`${id}-l`}>
+      {doc.type === "sequence" ? (
+        <SequenceMessageFields edge={edge} doc={doc} update={update} session={session} />
+      ) : (
+        <p className="text-sm text-body">From <strong>{name(edge.source)}</strong> to <strong>{name(edge.target)}</strong></p>
+      )}
+      <Field label={doc.type === "conceptmap" ? "Relationship" : doc.type === "sequence" ? "Message text" : "Label"} htmlFor={`${id}-l`}>
         <Input id={`${id}-l`} value={edge.label ?? ""} maxLength={500} onChange={(e) => update((d) => updateEdge(d, edge.id, { label: e.target.value }), { coalesceKey: `elabel:${edge.id}` })} />
       </Field>
-      <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
+      {doc.type !== "sequence" && (<label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
         <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={edge.data?.directed !== false} onChange={(e) => update((d) => updateEdge(d, edge.id, { directed: e.target.checked }))} />
         Show an arrow (direction matters)
-      </label>
+      </label>)}
       <ButtonRow>
-        <Button variant="outline" size="sm" onClick={() => update((d) => reverseEdge(d, edge.id))}><ArrowLeftRight aria-hidden="true" /> Reverse direction</Button>
+        {doc.type !== "sequence" && <Button variant="outline" size="sm" onClick={() => update((d) => reverseEdge(d, edge.id))}><ArrowLeftRight aria-hidden="true" /> Reverse direction</Button>}
         <Button variant="destructive" size="sm" onClick={session.remove}><Trash2 aria-hidden="true" /> Remove</Button>
       </ButtonRow>
     </div>

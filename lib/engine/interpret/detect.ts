@@ -14,7 +14,7 @@ export interface Signals {
 
 /** Score each type from observable features of the text. Pure and explainable. */
 export function scoreText(text: string, lines: readonly Line[], typeHint?: EngineType): Signals {
-  const scores: Record<EngineType, number> = { flowchart: 0, mindmap: 0, orgchart: 0, conceptmap: 0, timeline: 0 };
+  const scores: Record<EngineType, number> = { flowchart: 0, mindmap: 0, orgchart: 0, sequence: 0, conceptmap: 0, timeline: 0 };
   const facts: string[] = [];
   const body = lines.map((l) => l.text);
 
@@ -40,6 +40,11 @@ export function scoreText(text: string, lines: readonly Line[], typeHint?: Engin
 
   // An org chart is never guessed from structure alone (it looks like a mind map); the words have to say so.
   if (/\borg(?:ani[sz]ation(?:al)?)?\s?-?chart\b|\breporting lines?\b|\bwho reports to whom\b/i.test(text)) scores.orgchart += 1.2;
+
+  // "Sender -> Receiver: text" on several lines is distinctive (a flowchart arrow has no colon after the target).
+  const messages = body.filter((t) => /^[^:]{1,60}?\s*(?:--?>>?|==?>|→)\s*[^:]{1,60}:\s*\S/.test(t)).length;
+  if (messages >= 2 && messages >= body.length * 0.6) scores.sequence += 1.2;
+  if (/\bsequence\s?-?diagram\b|\bmessage flow\b/i.test(text)) scores.sequence += 1.2;
 
   const forest = buildOutline(lines);
   const depth = outlineDepth(forest);

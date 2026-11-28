@@ -6,7 +6,7 @@ import type { IREdge, IRNode, VisualisationType } from "@/types/visualisation";
  * renderer-agnostic lives in `node.data`, so every type can carry it and a
  * format switch can keep it even where the new type does not display it.
  */
-export const ENGINE_TYPES = ["flowchart", "mindmap", "orgchart", "conceptmap", "timeline"] as const;
+export const ENGINE_TYPES = ["flowchart", "mindmap", "orgchart", "sequence", "conceptmap", "timeline"] as const;
 export type EngineType = (typeof ENGINE_TYPES)[number];
 
 export function isEngineType(t: VisualisationType): t is EngineType {
@@ -42,6 +42,7 @@ export const NODE_KINDS: Record<EngineType, KindMeta[]> = {
     { kind: "topic", label: "Head of the organisation" },
     { kind: "branch", label: "Person or team" },
   ],
+  sequence: [{ kind: "participant", label: "Participant" }],
   conceptmap: [{ kind: "concept", label: "Concept" }],
   timeline: [
     { kind: "event", label: "Event" },
@@ -53,6 +54,7 @@ export const DEFAULT_KIND: Record<EngineType, string> = {
   flowchart: "process",
   mindmap: "branch",
   orgchart: "branch",
+  sequence: "participant",
   conceptmap: "concept",
   timeline: "event",
 };

@@ -127,6 +127,7 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
     const cfg = chartConfigSchema.parse({ ...base, x: time.key, y: ys.map((m) => m.key), timeBucket });
     const kind: ChartKind = ys.length > 1 ? "multi-line" : "line";
     add("area", withKind(cfg, "area"), `An area chart emphasises how much ${q(ys[0]!)} there is over time.`);
+    if (typeof ys[0]!.min === "number" && ys[0]!.min < 0) add("waterfall", withKind({ ...cfg, y: [ys[0]!.key], timeBucket: time.distinct > 60 ? "month" : "none" }, "waterfall"), `${q(ys[0]!)} goes up and down, so a waterfall shows how each period adds to or takes from the running total.`);
     add("kpi", withKind({ ...cfg, y: [ys[0]!.key], timeBucket: time.distinct > 1 ? "month" : "none" }, "kpi"), `A number tile shows the latest period's ${q(ys[0]!)} and how it changed from the period before.`);
     if (dates.length >= 2 && nameCol) add("gantt", withKind(chartConfigSchema.parse({ ...base, x: nameCol.key, y: [dates[0]!.key, dates[1]!.key] }), "gantt"), `With two date columns, ${q(nameCol)} can be drawn as a schedule from ${q(dates[0]!)} to ${q(dates[1]!)}.`);
     add("bar", withKind(cfg, "bar"), "Bars make individual periods easy to compare.");
@@ -163,6 +164,7 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
       add("pie", withKind(cfg, "pie"), `A pie shows each of the ${x.distinct} categories as a share of the whole.`);
     }
     add("kpi", withKind({ ...cfg, x: undefined }, "kpi"), `A number tile shows the overall ${q(m)} as one headline figure.`);
+    if (typeof m.min === "number" && m.min < 0 && x.distinct <= 30) add("waterfall", withKind({ ...cfg, aggregation: "sum" }, "waterfall"), `${q(m)} has gains and losses, so a waterfall shows how each ${q(x)} builds up to the total.`);
     add("hbar", withKind(cfg, "hbar"), x.distinct > 8 ? `Horizontal bars read better with ${x.distinct} categories.` : "Horizontal bars suit long category names.");
     if (nonNegative(m) && x.distinct >= 3 && x.distinct <= 12 && !wholeLike) add("funnel", withKind(cfg, "funnel"), `A funnel shows ${q(m)} from the largest ${q(x)} to the smallest, which suits stages that drop off.`);
     if (dataset.rows.length >= x.distinct * 5) add("boxplot", withKind(cfg, "boxplot"), `A box plot shows the spread of ${q(m)} within each ${q(x)}: the median, the middle half and the outliers.`);
@@ -192,6 +194,7 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
   if (measures.length >= 2) {
     const cfg = chartConfigSchema.parse({ ...base, x: measures[0]!.key, y: [measures[1]!.key] });
     add("histogram", withKind({ ...cfg, y: [] }, "histogram"), `A histogram shows how ${q(measures[0]!)} alone is distributed.`);
+    if (measures.length >= 3) add("bubble", withKind({ ...cfg, y: [measures[1]!.key, measures[2]!.key] }, "bubble"), `With a third number, ${q(measures[2]!)}, each point can be a bubble sized by it.`);
     return result({ kind: "scatter", config: withKind(cfg, "scatter"), reason: `Two numeric columns, ${q(measures[0]!)} and ${q(measures[1]!)}: a scatter plot shows whether they move together.` });
   }
   if (measures.length === 1) {
@@ -218,6 +221,8 @@ export function switchKind(config: ChartConfig, kind: ChartKind): ChartConfig {
   const next = { ...config, kind };
   if (kind === "pie" || kind === "donut" || kind === "funnel") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined });
   if (kind === "boxplot") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined, lines: [] });
+  if (kind === "waterfall") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined, lines: [] });
+  if (kind === "bubble") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 2), lines: [] });
   if (kind === "kpi") return chartConfigSchema.parse({ ...next, x: undefined, y: config.y.slice(0, 1), series: undefined, lines: [] });
   if (kind === "gantt") return chartConfigSchema.parse({ ...next, y: [], series: undefined, lines: [] });
   if (kind === "histogram") return chartConfigSchema.parse({ ...next, x: config.x, y: [], series: undefined });

@@ -68,8 +68,9 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   const label = (extra: EChartsOption = {}) => ({ show: config.dataLabels, color: theme.text, ...extra });
 
   // ── Scatter ───────────────────────────────────────────────────────────────
-  if (kind === "scatter" && data.points) {
+  if ((kind === "scatter" || kind === "bubble") && data.points) {
     const groups = [...new Set(data.points.map((p) => p.series ?? ""))];
+    const maxSize = Math.max(1e-9, ...data.points.map((p) => p.size ?? 0));
     const names = groups.map((g) => g || data.yLabel);
     const colours = colourFor(names, config, theme);
     return {
@@ -79,7 +80,16 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       grid,
       xAxis: { type: "value", name: xName, nameLocation: "middle", nameGap: 28, scale: true, axisLine, splitLine: split },
       yAxis: { type: "value", name: yName, nameLocation: "end", scale: true, axisLine, splitLine: split },
-      series: groups.map((g, i) => ({ name: names[i], type: "scatter", symbolSize: 9, itemStyle: { opacity: 0.8 }, label: label({ position: "top", formatter: (p: { value: number[] }) => String(p.value[1]) }), data: data.points!.filter((p) => (p.series ?? "") === g).map((p) => [p.x, p.y]) })),
+      ...(kind === "bubble" ? { tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { value: number[]; seriesName: string }) => `${p.seriesName && names.length > 1 ? `${p.seriesName}<br/>` : ""}${data.xLabel}: ${p.value[0]}<br/>${data.yLabel}: ${p.value[1]}<br/>${data.sizeLabel ?? "Size"}: ${p.value[2]}` } } : {}),
+      series: groups.map((g, i) => ({
+        name: names[i],
+        type: "scatter",
+        // Bubble area, not width, follows the value, so a value twice as big looks twice as big.
+        symbolSize: kind === "bubble" ? (v: number[]) => 8 + 44 * Math.sqrt(Math.max(0, v[2] ?? 0) / maxSize) : 9,
+        itemStyle: { opacity: kind === "bubble" ? 0.62 : 0.8, ...(kind === "bubble" ? { borderColor: theme.surface, borderWidth: 1 } : {}) },
+        label: label({ position: "top", formatter: (p: { value: number[] }) => String(kind === "bubble" ? p.value[2] : p.value[1]) }),
+        data: data.points!.filter((p) => (p.series ?? "") === g).map((p) => (kind === "bubble" ? [p.x, p.y, p.size ?? 0] : [p.x, p.y])),
+      })),
     };
   }
 
@@ -157,6 +167,45 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
           return { type: "rect", shape: { x, y: a[1]! - h / 2, width: Math.max(3, x2 - x), height: h, r: 4 }, style: api.style() };
         },
       })),
+    };
+  }
+
+  // ── Waterfall ─────────────────────────────────────────────────────────────
+  if (kind === "waterfall" && data.waterfall) {
+    const steps = data.waterfall.steps;
+    const colourOf = (k: "increase" | "decrease" | "total") => (k === "increase" ? theme.positive : k === "decrease" ? theme.negative : theme.series[1] ?? theme.text);
+    const fmt = (v: number) => formatFigure(v);
+    const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))}`;
+    return {
+      ...common,
+      legend: { show: false },
+      tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { data: { value: (number | string)[] } }) => { const [, , end, delta, , name] = p.data.value as [number, number, number, number, string, string]; return `${name}<br/>${steps.find((s) => s.name === name)?.kind === "total" ? "Total" : `Change ${signed(delta)}`}<br/>Running total ${fmt(end)}`; } },
+      grid: { ...grid, bottom: grid.bottom + 10 },
+      xAxis: { type: "category", data: data.categories, name: xName, nameLocation: "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text } },
+      yAxis: { type: "value", name: yName, nameLocation: "end", axisLine, splitLine: split, axisLabel: { color: theme.text } },
+      series: [{
+        type: "custom",
+        encode: { x: 0, y: [1, 2] },
+        data: steps.map((s, i) => ({ value: [i, s.start, s.end, s.delta, steps[i - 1]?.end ?? 0, s.name], itemStyle: { color: colourOf(s.kind) } })),
+        renderItem: (params: { coordSys: { x: number; y: number; width: number; height: number } }, api: { value: (n: number) => number; coord: (v: number[]) => number[]; size: (v: number[]) => number[]; style: () => Record<string, unknown> }) => {
+          const i = api.value(0), a = api.coord([i, api.value(1)]), b = api.coord([i, api.value(2)]);
+          const band = api.size([1, 0])[0]!;
+          const w = Math.max(6, band * 0.6);
+          const top = Math.min(a[1]!, b[1]!), h = Math.max(2, Math.abs(a[1]! - b[1]!));
+          const children: Record<string, unknown>[] = [{ type: "rect", shape: { x: a[0]! - w / 2, y: top, width: w, height: h, r: 3 }, style: api.style() }];
+          if (i > 0) {
+            // A thin line from the last bar's end to this bar's start, so the running total reads across.
+            const prev = api.coord([i - 1, api.value(4)]);
+            children.push({ type: "line", shape: { x1: prev[0]! + w / 2, y1: prev[1]!, x2: a[0]! - w / 2, y2: prev[1]! }, style: { stroke: theme.muted, lineWidth: 1, lineDash: [3, 3] } });
+          }
+          if (config.dataLabels) {
+            const d = api.value(3);
+            const up = steps[i]?.kind !== "decrease";
+            children.push({ type: "text", style: { text: steps[i]?.kind === "total" ? fmt(d) : signed(d), x: a[0]!, y: up ? top - 6 : top + h + 14, textAlign: "center", fill: theme.text, font: "600 12px DM Sans, system-ui, sans-serif" } });
+          }
+          return { type: "group", children };
+        },
+      }],
     };
   }
 

@@ -28,7 +28,7 @@ import { laneAtCross, laneGeometry, laneIndexOf, readLanes } from "./lanes";
  * Mind maps and timelines are laid out automatically after every structural
  * change; flowcharts and concept maps keep the user's manual positions.
  */
-const AUTO: Record<string, boolean> = { mindmap: true, orgchart: true, timeline: true };
+const AUTO: Record<string, boolean> = { mindmap: true, orgchart: true, sequence: true, timeline: true };
 const engine = (doc: VisualisationIR): EngineType | undefined => (isEngineType(doc.type) ? doc.type : undefined);
 const sized = (doc: VisualisationIR, n: IRNode): IRNode => (engine(doc) ? { ...n, size: measureNode(engine(doc)!, n) } : n);
 const settle = (doc: VisualisationIR): VisualisationIR => (AUTO[doc.type] ? applyLayout(doc) : doc);
@@ -41,6 +41,7 @@ export const DEFAULT_LABEL: Record<string, string> = {
   io: "New input / output",
   topic: "Central topic",
   branch: "New branch",
+  participant: "New participant",
   concept: "New concept",
   event: "New event",
   milestone: "New milestone",
@@ -108,6 +109,11 @@ export function addNode(doc: VisualisationIR, opts: AddOptions = {}): AddResult 
     const parent = tree.byId.get(parentId)!;
     const nodes = doc.nodes.map((n) => (n.id === parentId && getExtras(parent).collapsed ? withExtras(n, { collapsed: null }) : n));
     return { doc: settle({ ...doc, nodes: [...nodes, sized(doc, { ...node, type: "branch" })], edges: [...doc.edges, edge] }), id };
+  }
+
+  if (type === "sequence") {
+    // A new participant joins on the right, after the existing ones.
+    return { doc: settle({ ...doc, nodes: [...doc.nodes, sized(doc, { ...node, type: "participant" })] }), id };
   }
 
   if (type === "timeline") {
@@ -254,13 +260,20 @@ export function connect(doc: VisualisationIR, source: string, target: string, la
 }
 
 export function updateEdge(doc: VisualisationIR, id: string, patch: { label?: string | null; directed?: boolean }): VisualisationIR {
+  const out = updateEdgeRaw(doc, id, patch);
+  return out !== doc && doc.type === "sequence" ? settle(out) : out; // a longer message may need more room between participants
+}
+
+function updateEdgeRaw(doc: VisualisationIR, id: string, patch: { label?: string | null; directed?: boolean }): VisualisationIR {
   let changed = false;
   const edges = doc.edges.map((e) => {
     if (e.id !== id) return e;
     let next = { ...e };
     if (patch.label !== undefined) {
-      const v = patch.label?.trim();
-      if (v) next = { ...next, label: v.slice(0, 500) };
+      // Kept exactly as typed: this runs on every keystroke, and trimming would swallow the space you just typed.
+      // Text that is only blanks counts as no label.
+      const v = patch.label ?? "";
+      if (v.trim()) next = { ...next, label: v.slice(0, 500) };
       else delete next.label;
     }
     if (patch.directed !== undefined) {
@@ -281,10 +294,11 @@ export function reverseEdge(doc: VisualisationIR, id: string): VisualisationIR {
 }
 
 export function deleteEdges(doc: VisualisationIR, ids: readonly string[]): VisualisationIR {
-  if (doc.type !== "flowchart" && doc.type !== "conceptmap") return doc;
+  if (doc.type !== "flowchart" && doc.type !== "conceptmap" && doc.type !== "sequence") return doc;
   const gone = new Set(ids);
   const edges = doc.edges.filter((e) => !gone.has(e.id));
-  return edges.length === doc.edges.length ? doc : { ...doc, edges };
+  if (edges.length === doc.edges.length) return doc;
+  return doc.type === "sequence" ? settle({ ...doc, edges }) : { ...doc, edges };
 }
 
 export function moveNodes(doc: VisualisationIR, positions: Readonly<Record<string, { x: number; y: number }>>): VisualisationIR {

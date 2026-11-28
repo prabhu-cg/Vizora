@@ -7,6 +7,7 @@ import { GraphBuilder } from "./graph-builder";
 import { parseLines } from "./lines";
 import { interpretMindmap } from "./mindmap";
 import { interpretOrgChart } from "./orgchart";
+import { interpretSequence } from "./sequence";
 import { findRequest } from "./prompt";
 import { interpretTimeline } from "./timeline";
 import { MAX_INPUT_CHARS, type Detection, type InterpretOptions, type Interpretation, type Warning } from "./types";
@@ -14,7 +15,7 @@ import { MAX_INPUT_CHARS, type Detection, type InterpretOptions, type Interpreta
 export * from "./types";
 export { findRequest } from "./prompt";
 
-const TYPE_NAME: Record<EngineType, string> = { flowchart: "flowchart", mindmap: "mind map", orgchart: "org chart", conceptmap: "concept map", timeline: "timeline" };
+const TYPE_NAME: Record<EngineType, string> = { flowchart: "flowchart", mindmap: "mind map", orgchart: "org chart", sequence: "sequence diagram", conceptmap: "concept map", timeline: "timeline" };
 
 /**
  * Deterministic, rule-based interpretation. It reads structure that is
@@ -66,6 +67,9 @@ export function interpret(input: string, options: InterpretOptions = {}): Interp
         break;
       case "orgchart":
         result = interpretOrgChart(content, { topic: request?.topic, title: title || fallbackTitle });
+        break;
+      case "sequence":
+        result = interpretSequence(content, { title: title || fallbackTitle });
         break;
       case "conceptmap":
         result = interpretConcept(content, { title: title || fallbackTitle, entities: request?.entities });

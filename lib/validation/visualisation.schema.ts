@@ -24,6 +24,7 @@ export const VISUALISATION_TYPES = [
   "flowchart",
   "mindmap",
   "orgchart",
+  "sequence",
   "conceptmap",
   "timeline",
   "chart",

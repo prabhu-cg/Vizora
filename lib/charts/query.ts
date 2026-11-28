@@ -12,7 +12,11 @@ export interface ChartData {
   kind: ChartConfig["kind"];
   categories: string[];
   series: { name: string; values: (number | null)[] }[];
-  points?: { x: number; y: number; series?: string }[];
+  points?: { x: number; y: number; size?: number; series?: string }[];
+  /** Bubble: what the size column is called. */
+  sizeLabel?: string;
+  /** Waterfall: each step from where the running total was to where it ends up. */
+  waterfall?: { steps: { name: string; delta: number; start: number; end: number; kind: "increase" | "decrease" | "total" }[] };
   matrix?: { xs: string[]; ys: string[]; cells: [number, number, number][]; min: number; max: number };
   tree?: TreeNode[];
   /** Box plot: five-number summary per group, plus the points beyond the whiskers. */
@@ -45,7 +49,7 @@ const MAX_POINTS = 5000;
 /** The most categories each chart kind draws when no limit is set; beyond it the largest are kept, with a note. */
 export const CATEGORY_CAP: Record<ChartConfig["kind"], number> = {
   pie: 30, donut: 30, bar: 150, hbar: 60, "stacked-bar": 100, "grouped-bar": 100, line: 5000, area: 5000, "multi-line": 5000, treemap: 300, heatmap: 50, scatter: 5000, histogram: 5000,
-  "stacked-100": 100, combo: 100, boxplot: 30, funnel: 12, kpi: 1, gantt: 60,
+  "stacked-100": 100, combo: 100, boxplot: 30, funnel: 12, kpi: 1, gantt: 60, waterfall: 40, bubble: 500,
 };
 const MAX_HEATMAP = 50;
 
@@ -158,23 +162,27 @@ export function runChartQuery(dataset: Pick<Dataset, "columns" | "rows">, config
   const base = { kind: config.kind, rowsUsed: rows.length, rowsTotal: dataset.rows.length, notes };
 
   // ── Scatter ───────────────────────────────────────────────────────────────
-  if (config.kind === "scatter") {
-    const yc = yCols[0];
-    if (!xCol || xCol.type !== "number") return fail("A scatter plot needs a numeric column for X. Choose one.");
-    if (!yc || yc.type !== "number") return fail("A scatter plot needs a numeric column for Y. Choose one.");
+  if (config.kind === "scatter" || config.kind === "bubble") {
+    const bubble = config.kind === "bubble";
+    const what = bubble ? "A bubble chart" : "A scatter plot";
+    const yc = yCols[0], sc = yCols[1];
+    if (!xCol || xCol.type !== "number") return fail(`${what} needs a numeric column for X. Choose one.`);
+    if (!yc || yc.type !== "number") return fail(`${what} needs a numeric column for Y. Choose one.`);
+    if (bubble && (!sc || sc.type !== "number")) return fail("A bubble chart needs a numeric column for the bubble size. Choose one.");
     let pts = rows.flatMap((r) => {
-      const x = num(r[xCol.key] ?? null), y = num(r[yc.key] ?? null);
-      return x === null || y === null ? [] : [{ x, y, series: serCol ? bucket(r[serCol.key] ?? null, serCol, "none") : undefined }];
+      const x = num(r[xCol.key] ?? null), y = num(r[yc.key] ?? null), size = bubble ? num(r[sc!.key] ?? null) : undefined;
+      return x === null || y === null || (bubble && (size === null || (size as number) < 0)) ? [] : [{ x, y, ...(bubble ? { size: size as number } : {}), series: serCol ? bucket(r[serCol.key] ?? null, serCol, "none") : undefined }];
     });
     const dropped = rows.length - pts.length;
-    if (dropped) notes.push(`${dropped} row${dropped === 1 ? " has" : "s have"} a missing X or Y and ${dropped === 1 ? "is" : "are"} not plotted.`);
-    if (pts.length > MAX_POINTS) {
-      const step = Math.ceil(pts.length / MAX_POINTS);
+    if (dropped) notes.push(`${dropped} row${dropped === 1 ? " has" : "s have"} ${bubble ? "a missing or negative value" : "a missing X or Y"} and ${dropped === 1 ? "is" : "are"} not plotted.`);
+    const limit = bubble ? CATEGORY_CAP.bubble : MAX_POINTS; // overlapping bubbles stop meaning anything long before dots do
+    if (pts.length > limit) {
+      const step = Math.ceil(pts.length / limit);
       notes.push(`Showing every ${ordinal(step)} of ${pts.length.toLocaleString()} points to keep the chart responsive.`);
       pts = pts.filter((_, i) => i % step === 0);
     }
     if (!pts.length) return fail("No rows have numbers in both columns.");
-    return { ok: true, data: { ...base, categories: [], series: [], points: pts, xLabel: xCol.label, yLabel: yc.label } };
+    return { ok: true, data: { ...base, categories: [], series: [], points: pts, ...(bubble ? { sizeLabel: sc!.label } : {}), xLabel: xCol.label, yLabel: yc.label } };
   }
 
   // ── Histogram ─────────────────────────────────────────────────────────────
@@ -223,6 +231,38 @@ export function runChartQuery(dataset: Pick<Dataset, "columns" | "rows">, config
     if (!out.length) return fail("There are no values to show for this combination.");
     const values = out.map((c) => c[2]);
     return { ok: true, data: { ...base, categories: xs, series: [], matrix: { xs, ys, cells: out, min: Math.min(...values), max: Math.max(...values) }, xLabel: xCol.label, yLabel: serCol.label } };
+  }
+
+  // ── Waterfall ─────────────────────────────────────────────────────────────
+  if (config.kind === "waterfall") {
+    const yc = yCols[0];
+    if (!xCol) return fail("Choose the column that names each step.");
+    if (agg !== "count" && (!yc || yc.type !== "number")) return fail("A waterfall needs a numeric column of changes (gains positive, losses negative), or set the aggregation to Count.");
+    const groups = new Map<string, Acc>();
+    let skipped = 0;
+    for (const r of rows) {
+      const k = bucket(r[xCol.key] ?? null, xCol, config.timeBucket);
+      const v = yc ? num(r[yc.key] ?? null) : null;
+      if (agg !== "count" && v === null) { skipped++; continue; }
+      (groups.get(k) ?? groups.set(k, new Acc()).get(k)!).add(v);
+    }
+    if (skipped) notes.push(`${skipped} row${skipped === 1 ? " has" : "s have"} no value and ${skipped === 1 ? "is" : "are"} not counted.`);
+    if (!groups.size) return fail("There are no values to build the waterfall from.");
+    let keys = orderKeys([...groups.keys()], xCol);
+    const cap = config.limit ?? CATEGORY_CAP.waterfall;
+    if (keys.length > cap) {
+      notes.push(`Showing the first ${cap} of ${keys.length.toLocaleString()} steps to keep the chart readable.${config.limit ? "" : " Use a filter to narrow it."}`);
+      keys = keys.slice(0, cap);
+    }
+    const steps: NonNullable<ChartData["waterfall"]>["steps"] = [];
+    let running = 0;
+    for (const k of keys) {
+      const delta = groups.get(k)!.result(agg) ?? 0;
+      steps.push({ name: k, delta, start: running, end: running + delta, kind: delta >= 0 ? "increase" : "decrease" });
+      running += delta;
+    }
+    if (config.showTotal) steps.push({ name: "Total", delta: running, start: 0, end: running, kind: "total" });
+    return { ok: true, data: { ...base, categories: steps.map((s) => s.name), series: [], waterfall: { steps }, xLabel: xCol.label, yLabel: measureLabel(config, yc) } };
   }
 
   // ── Number tile ───────────────────────────────────────────────────────────
@@ -436,7 +476,11 @@ export function runChartQuery(dataset: Pick<Dataset, "columns" | "rows">, config
 
 /** The aggregated table behind a chart, as rows ready for display or CSV. */
 export function chartTable(d: ChartData): { headers: string[]; rows: (string | number | null)[][] } {
-  if (d.points) return { headers: [d.xLabel, d.yLabel, ...(d.points.some((p) => p.series) ? ["Series"] : [])], rows: d.points.map((p) => [p.x, p.y, ...(d.points!.some((q) => q.series) ? [p.series ?? ""] : [])]) };
+  if (d.points) {
+    const sized = d.points.some((p) => p.size !== undefined), grouped = d.points.some((p) => p.series);
+    return { headers: [d.xLabel, d.yLabel, ...(sized ? [d.sizeLabel ?? "Size"] : []), ...(grouped ? ["Series"] : [])], rows: d.points.map((p) => [p.x, p.y, ...(sized ? [p.size ?? null] : []), ...(grouped ? [p.series ?? ""] : [])]) };
+  }
+  if (d.waterfall) return { headers: [d.xLabel, "Change", "Running total"], rows: d.waterfall.steps.map((t) => [t.name, t.kind === "total" ? null : t.delta, t.end]) };
   if (d.kpi) return { headers: ["Measure", "Value", ...(d.kpi.period ? ["Period", "Previous value", "Change (%)"] : [])], rows: [[d.kpi.label, d.kpi.value, ...(d.kpi.period ? [d.kpi.period, d.kpi.previous ?? null, d.kpi.change === undefined ? null : Math.round(d.kpi.change * 1000) / 10] : [])]] };
   if (d.gantt) return { headers: ["Task", "Start", "End", "Days", ...(d.gantt.groups.length ? ["Group"] : [])], rows: d.gantt.tasks.map((t) => [t.name, new Date(t.start).toISOString().slice(0, 10), new Date(t.end).toISOString().slice(0, 10), Math.round((t.end - t.start) / 864e5), ...(d.gantt!.groups.length ? [t.group ?? ""] : [])]) };
   if (d.box) return { headers: [d.xLabel || "Group", "Minimum", "Lower quartile", "Median", "Upper quartile", "Maximum", "Rows"], rows: d.categories.map((c, i) => [c, ...d.box!.stats[i]!, d.box!.counts[i]!]) };

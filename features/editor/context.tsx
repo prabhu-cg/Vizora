@@ -33,6 +33,11 @@ export interface EditorContextValue {
   selectAll: () => void;
   /** Swimlanes: move the selected steps to a lane. */
   assignLane: (lane: string) => void;
+  /** Sequence diagrams. */
+  addMessage: (from?: string, to?: string) => void;
+  moveMessage: (id: string, delta: -1 | 1) => void;
+  toggleReply: (id: string) => void;
+  moveParticipant: (id: string, delta: -1 | 1) => void;
 }
 
 const Ctx = createContext<EditorContextValue | null>(null);

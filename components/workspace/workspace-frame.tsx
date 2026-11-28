@@ -71,7 +71,9 @@ function Side({ side, panel, chrome, mobileShown, id }: { side: "left" | "right"
  */
 export function WorkspaceFrame({ chrome, left, right, centre, centreLabel }: { chrome: Chrome; left: FramePanel; right: FramePanel; centre: ReactNode; centreLabel: string }) {
   const [shown, setShown] = useState<"canvas" | "left" | "right">("canvas");
-  const cols = chrome.focus ? "0px minmax(0,1fr) 0px" : `${chrome.leftOpen ? "18rem" : "2.75rem"} minmax(0,1fr) ${chrome.rightOpen ? "20rem" : "2.75rem"}`;
+  // In full screen the side panels are not rendered at all, so the canvas is the grid's only item and must get the one column;
+  // a leftover 0px first column would swallow it and show a blank screen.
+  const cols = chrome.focus ? "minmax(0,1fr)" : `${chrome.leftOpen ? "18rem" : "2.75rem"} minmax(0,1fr) ${chrome.rightOpen ? "20rem" : "2.75rem"}`;
   const tabs = [
     { id: "canvas" as const, label: centreLabel },
     { id: "left" as const, label: left.tab },

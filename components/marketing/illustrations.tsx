@@ -77,6 +77,27 @@ export function MindmapVisual(props: P) {
   );
 }
 
+export function SequenceVisual(props: P) {
+  const xs = [46, 120, 194];
+  return (
+    <Svg {...props}>
+      {xs.map((x) => <line key={x} x1={x} y1="34" x2={x} y2="140" className="stroke-border-strong" strokeWidth={1.4} strokeDasharray="5 4" />)}
+      {[["Client", 46], ["API", 120], ["Store", 194]].map(([label, x]) => (
+        <g key={label as string}>
+          <rect x={(x as number) - 28} y="10" width="56" height="24" rx="8" className={BOX} />
+          <text x={x as number} y="26" textAnchor="middle" className={TXT}>{label}</text>
+        </g>
+      ))}
+      <path d="M46 62 H112" className="stroke-foreground" strokeWidth={1.6} fill="none" />
+      <path d="M112 57 L120 62 L112 67 Z" className="fill-foreground" />
+      <path d="M120 88 H186" className="stroke-foreground" strokeWidth={1.6} fill="none" />
+      <path d="M186 83 L194 88 L186 93 Z" className="fill-foreground" />
+      <path d="M120 114 H54" className="stroke-foreground" strokeWidth={1.6} fill="none" strokeDasharray="6 4" />
+      <path d="M54 109 L46 114 L54 119 Z" className="fill-foreground" />
+    </Svg>
+  );
+}
+
 export function OrgchartVisual(props: P) {
   const elbow = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1} V${(y1 + y2) / 2} H${x2} V${y2}`;
   const people: [number, number, string][] = [[46, 60, "Design"], [120, 60, "Eng"], [194, 60, "Growth"]];
@@ -195,6 +216,7 @@ const VISUALS: Record<VisualKind, (p: P) => React.JSX.Element> = {
   flowchart: FlowchartVisual,
   mindmap: MindmapVisual,
   orgchart: OrgchartVisual,
+  sequence: SequenceVisual,
   conceptmap: ConceptmapVisual,
   timeline: TimelineVisual,
   chart: ChartVisual,
@@ -205,6 +227,7 @@ const LABELS: Record<VisualKind, string> = {
   flowchart: "Illustration of a flowchart with a decision step",
   mindmap: "Illustration of a mind map branching from one topic",
   orgchart: "Illustration of an org chart with one head, three managers and two reports",
+  sequence: "Illustration of a sequence diagram with three participants and three messages",
   conceptmap: "Illustration of a concept map with labelled links",
   timeline: "Illustration of a timeline with five milestones",
   chart: "Illustration of a bar and line chart",
@@ -254,7 +277,7 @@ export function WorkspaceIllustration({ className }: { className?: string }) {
         </svg>
       </div>
       <figcaption className="mt-3 text-sm text-muted-foreground">
-        Illustration, not a screenshot. Flowcharts, mind maps, concept maps, timelines, charts and dashboards all work today.
+        Illustration, not a screenshot. Flowcharts, mind maps, org charts, sequence diagrams, concept maps, timelines, tables, charts and dashboards all work today.
       </figcaption>
     </figure>
   );

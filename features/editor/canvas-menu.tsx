@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRightLeft, ChevronsDownUp, ChevronsUpDown, Copy, CornerDownRight, Maximize2, MousePointerClick, Pencil, Plus, Trash2, Unlink } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, ChevronsDownUp, ChevronsUpDown, Copy, CornerDownRight, Maximize2, MousePointerClick, Pencil, Plus, Trash2, Unlink } from "lucide-react";
 import { ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { canDelete, isTreeType, NODE_KINDS } from "@/lib/engine";
+import { canDelete, canMoveParticipant, isReply, isTreeType, NODE_KINDS } from "@/lib/engine";
 import { laneIndexOf, readLanes } from "@/lib/engine/lanes";
 import { getExtras } from "@/lib/engine/semantics";
 import { mindTree } from "@/lib/engine/mindmap-tree";
@@ -14,7 +14,7 @@ export type MenuTarget =
   | { kind: "node"; id: string }
   | { kind: "edge"; id: string };
 
-const NOUN = { flowchart: "step", mindmap: "branch", orgchart: "person", conceptmap: "concept", timeline: "event" } as const;
+const NOUN = { flowchart: "step", mindmap: "branch", sequence: "participant", orgchart: "person", conceptmap: "concept", timeline: "event" } as const;
 
 /**
  * The right-click menu on the canvas. Every entry is also reachable from the
@@ -25,6 +25,29 @@ export function CanvasMenu({ target, onFit }: { target: MenuTarget; onFit: () =>
   const { doc } = ed;
   const type = doc.type as keyof typeof NOUN;
   const kinds = type in NOUN ? NODE_KINDS[type as keyof typeof NOUN] : [];
+
+  if (target.kind === "edge" && type === "sequence") {
+    const msg = doc.edges.find((e) => e.id === target.id);
+    const i = doc.edges.findIndex((e) => e.id === target.id);
+    if (!msg) return null;
+    return (
+      <ContextMenuContent aria-label="Message actions">
+        <ContextMenuItem onSelect={() => ed.toggleReply(msg.id)}>
+          <ArrowRightLeft aria-hidden="true" /> {isReply(msg) ? "Draw as a call (solid)" : "Draw as a reply (dashed)"}
+        </ContextMenuItem>
+        <ContextMenuItem disabled={i <= 0} onSelect={() => ed.moveMessage(msg.id, -1)}>
+          <ArrowUp aria-hidden="true" /> Move earlier
+        </ContextMenuItem>
+        <ContextMenuItem disabled={i === doc.edges.length - 1} onSelect={() => ed.moveMessage(msg.id, 1)}>
+          <ArrowDown aria-hidden="true" /> Move later
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem destructive onSelect={ed.removeSelection}>
+          <Unlink aria-hidden="true" /> Delete message
+        </ContextMenuItem>
+      </ContextMenuContent>
+    );
+  }
 
   if (target.kind === "edge") {
     return (
@@ -48,6 +71,16 @@ export function CanvasMenu({ target, onFit }: { target: MenuTarget; onFit: () =>
                 <Plus aria-hidden="true" /> {k.label}
               </ContextMenuItem>
             ))}
+          </>
+        )}
+        {type === "sequence" && (
+          <>
+            <ContextMenuItem onSelect={() => ed.addItem({})}>
+              <Plus aria-hidden="true" /> Add participant
+            </ContextMenuItem>
+            <ContextMenuItem disabled={doc.nodes.length === 0} onSelect={() => ed.addMessage()}>
+              <Plus aria-hidden="true" /> Add message
+            </ContextMenuItem>
           </>
         )}
         {type === "conceptmap" && (
@@ -117,6 +150,19 @@ export function CanvasMenu({ target, onFit }: { target: MenuTarget; onFit: () =>
               {collapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />} {collapsed ? `Expand ${type === "orgchart" ? "team" : "branch"}` : `Collapse ${type === "orgchart" ? "team" : "branch"}`}
             </ContextMenuItem>
           )}
+        </>
+      )}
+      {type === "sequence" && (
+        <>
+          <ContextMenuItem onSelect={() => ed.addMessage(node.id)}>
+            <CornerDownRight aria-hidden="true" /> Add message from here
+          </ContextMenuItem>
+          <ContextMenuItem disabled={!canMoveParticipant(doc, node.id, -1)} onSelect={() => ed.moveParticipant(node.id, -1)}>
+            <ArrowRightLeft aria-hidden="true" /> Move left
+          </ContextMenuItem>
+          <ContextMenuItem disabled={!canMoveParticipant(doc, node.id, 1)} onSelect={() => ed.moveParticipant(node.id, 1)}>
+            <ArrowRightLeft aria-hidden="true" /> Move right
+          </ContextMenuItem>
         </>
       )}
       {type === "timeline" && (

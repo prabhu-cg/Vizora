@@ -246,6 +246,28 @@ function OrgShape({ node, data, selected }: { node: IRNode; data: ItemData; sele
   );
 }
 
+/** A participant: its name in a box, and its lifeline running down beneath. Messages attach to the lifeline at their own height. */
+function SeqShape({ node, data, selected }: { node: IRNode; data: ItemData; selected: boolean }) {
+  return (
+    <div className="relative size-full">
+      <div className={cn("relative z-10 flex h-[52px] w-full items-center justify-center rounded-[12px] border border-border-strong bg-card px-3 shadow-[0_1px_0_var(--border)]", selected && "ring-2 ring-ring ring-offset-2 ring-offset-background")}>
+        <Label node={node} className="!block font-semibold" />
+      </div>
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 top-[52px] border-l-[1.5px] border-dashed border-input" />
+      {(data.handles ?? []).map((h) => (
+        <Handle
+          key={h.id}
+          id={h.id}
+          type={h.type}
+          position={Position.Right}
+          isConnectable={false}
+          style={{ top: h.y, left: "50%", right: "auto", transform: "translate(-50%, -50%)", opacity: 0, pointerEvents: "none", width: 1, height: 1, minWidth: 0, minHeight: 0 }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function ConceptShape({ node, selected }: { node: IRNode; selected: boolean }) {
   const colourKey = getColor(node);
   return (
@@ -300,9 +322,10 @@ export function ItemNode({ data, selected }: NodeProps) {
       {doc.type === "flowchart" && <FlowShape node={d.node} selected={selected} />}
       {doc.type === "mindmap" && <MindShape node={d.node} data={d} selected={selected} />}
       {doc.type === "orgchart" && <OrgShape node={d.node} data={d} selected={selected} />}
+      {doc.type === "sequence" && <SeqShape node={d.node} data={d} selected={selected} />}
       {doc.type === "conceptmap" && <ConceptShape node={d.node} selected={selected} />}
       {doc.type === "timeline" && <TimelineShape node={d.node} data={d} selected={selected} />}
-      <Handles connectable={connectable} />
+      {doc.type !== "sequence" && <Handles connectable={connectable} />}
     </div>
   );
 }

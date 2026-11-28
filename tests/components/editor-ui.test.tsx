@@ -620,3 +620,102 @@ describe("Org chart in the editor", () => {
     expect(screen.getByRole("button", { name: "Add a report" })).toBeInTheDocument();
   });
 });
+
+describe("Sequence diagram in the editor", () => {
+  const SEQ_TEXT = "Customer -> Shop: place order\nShop -> Warehouse: reserve items\nWarehouse --> Shop: reserved";
+  const seqState = () => JSON.parse(screen.getByTestId("doc").textContent!) as { nodes: { id: string; label: string }[]; edges: { id: string; source: string; target: string; label?: string; data?: { reply?: boolean } }[] };
+  const mount = () => {
+    let captured!: Api;
+    render(
+      <Harness initial={make(SEQ_TEXT, "sequence")}>
+        {(api) => {
+          captured = api;
+          return (
+            <>
+              <EditorToolbar doc={api.doc} session={api.session} update={api.update} undo={api.undo} redo={api.redo} canUndo={api.canUndo} canRedo={api.canRedo} onHelp={() => undefined} />
+              <Inspector doc={api.doc} session={api.session} update={api.update} fallback={<p>none</p>} />
+              <div style={{ width: 1000, height: 700 }}><EngineCanvas /></div>
+            </>
+          );
+        }}
+      </Harness>,
+    );
+    return () => captured;
+  };
+
+  it("draws a box per participant, and a place on the lifelines for every message to meet", async () => {
+    mount();
+    for (const t of ["Customer", "Shop", "Warehouse"]) expect(await screen.findByText(t)).toBeInTheDocument();
+    // Each message has a sending point and a receiving point on the lifelines (React Flow draws the lines themselves only in a real browser).
+    expect(document.querySelectorAll(".react-flow__handle.source")).toHaveLength(3);
+    expect(document.querySelectorAll(".react-flow__handle.target")).toHaveLength(3);
+  });
+
+  it("participants are not draggable: their place is derived from their order", async () => {
+    mount();
+    await screen.findByText("Customer");
+    const node = document.querySelector(".react-flow__node") as HTMLElement;
+    expect(node.className).not.toMatch(/draggable/);
+  });
+
+  it("the toolbar adds participants and messages", async () => {
+    mount();
+    await screen.findByText("Customer");
+    await userEvent.click(screen.getByRole("button", { name: /Participant/ }));
+    await waitFor(() => expect(seqState().nodes).toHaveLength(4));
+    expect(seqState().nodes.at(-1)!.label).toBe("New participant");
+    const before = seqState().edges.length;
+    await userEvent.click(screen.getByRole("button", { name: /Message/ }));
+    await waitFor(() => expect(seqState().edges).toHaveLength(before + 1));
+    expect(seqState().edges.at(-1)!.label).toBe("Message");
+  });
+
+  it("the Inspector edits a selected message: text, ends, reply, and order", async () => {
+    const get = mount();
+    await screen.findByText("Customer");
+    const first = seqState().edges[0]!.id;
+    act(() => get().session.setSelection({ nodes: [], edges: [first] }));
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && /Message 1 of 3, in time order/.test(el.textContent ?? ""))).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("A reply (drawn dashed)"));
+    await waitFor(() => expect(seqState().edges[0]!.data?.reply).toBe(true));
+    await userEvent.selectOptions(screen.getByLabelText("To"), seqState().nodes[2]!.id);
+    await waitFor(() => expect(seqState().edges[0]!.target).toBe(seqState().nodes[2]!.id));
+    await userEvent.click(screen.getByRole("button", { name: /Later/ }));
+    await waitFor(() => expect(seqState().edges[1]!.id).toBe(first));
+    const text = screen.getByLabelText("Message text");
+    await userEvent.clear(text);
+    await userEvent.type(text, "send the order");
+    await waitFor(() => expect(seqState().edges.find((e) => e.id === first)!.label).toBe("send the order"));
+  });
+
+  it("the Inspector moves a participant and adds a message from it", async () => {
+    const get = mount();
+    await screen.findByText("Shop");
+    act(() => get().session.setSelection({ nodes: [seqState().nodes[1]!.id], edges: [] }));
+    expect(await screen.findByLabelText("Name")).toHaveValue("Shop");
+    await userEvent.click(screen.getByRole("button", { name: /Move left/ }));
+    await waitFor(() => expect(seqState().nodes.map((n) => n.label)).toEqual(["Shop", "Customer", "Warehouse"]));
+    const before = seqState().edges.length;
+    await userEvent.click(screen.getByRole("button", { name: "Add message from here" }));
+    await waitFor(() => expect(seqState().edges).toHaveLength(before + 1));
+    expect(seqState().edges.at(-1)!.source).toBe(seqState().nodes[0]!.id);
+  });
+
+  it("right-click on a participant offers message and order actions", async () => {
+    mount();
+    fireEvent.contextMenu((await screen.findByText("Shop")).closest(".react-flow__node")!);
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem").map((i) => i.textContent!.trim());
+    expect(items).toEqual(expect.arrayContaining(["Add message from here", "Move left", "Move right", "Rename", "Delete participant"]));
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Move right" }));
+    await waitFor(() => expect(seqState().nodes.map((n) => n.label)).toEqual(["Customer", "Warehouse", "Shop"]));
+    await userEvent.keyboard("{Escape}");
+
+  });
+
+  it("an empty sequence diagram invites you to add the first participant", async () => {
+    render(<Harness initial={{ ...make("", "sequence"), nodes: [], edges: [] }}>{() => <div style={{ width: 600, height: 400 }}><EngineCanvas /></div>}</Harness>);
+    expect(await screen.findByText(/Add participants and messages/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add participant/ })).toBeInTheDocument();
+  });
+});

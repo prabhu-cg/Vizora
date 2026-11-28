@@ -3,7 +3,7 @@ import { hiddenNodeIds } from "@/lib/engine/ops";
 import { formatDateValue } from "@/lib/engine/interpret/dates";
 import { LINE_H, textColumns } from "@/lib/engine/layout/size";
 import { initials } from "@/lib/engine/people";
-import { applyLayout, laneGeometry, timelineGeometry, withLanePositions } from "@/lib/engine";
+import { applyLayout, laneGeometry, SEQ, sequenceGeometry, timelineGeometry, withLanePositions } from "@/lib/engine";
 import { getColor, getExtras, isDirected, isEngineType } from "@/lib/engine/semantics";
 import { wrapText } from "@/lib/engine/text";
 import type { IRNode, VisualisationIR } from "@/types/visualisation";
@@ -183,6 +183,38 @@ function drawTimeline(doc: VisualisationIR): { body: string; bounds: Rect } {
   return { body: parts.join(""), bounds: { x: minX, y: minY, width: maxX - minX, height: maxY - minY } };
 }
 
+/** A sequence diagram: participant boxes, dashed lifelines, and messages from top to bottom. */
+function drawSequence(doc: VisualisationIR): { body: string; bounds: Rect } {
+  const geo = sequenceGeometry(doc);
+  const parts: string[] = [];
+  const arrow = (x: number, y: number, dir: 1 | -1) => `<polygon points="${n2(x)},${n2(y)} ${n2(x - dir * 9)},${n2(y - 4.5)} ${n2(x - dir * 9)},${n2(y + 4.5)}" fill="${T.ink}"/>`;
+  for (const p of geo.participants) {
+    parts.push(`<line x1="${n2(p.x)}" y1="${SEQ.HEAD}" x2="${n2(p.x)}" y2="${geo.height}" stroke="${T.control}" stroke-width="1.5" stroke-dasharray="6 5"/>`);
+  }
+  for (const m of geo.messages) {
+    const a = geo.participants[m.from]!, b = geo.participants[m.to]!;
+    const dash = m.reply ? ` stroke-dasharray="7 5"` : "";
+    let g = `<g data-edge="${esc(m.edgeId)}">`;
+    if (m.self) {
+      const y2 = m.y + SEQ.SELF_DROP;
+      g += `<path d="M${n2(a.x)} ${n2(m.y)} h${SEQ.SELF_OUT} V${n2(y2)} h${-SEQ.SELF_OUT}" fill="none" stroke="${T.ink}" stroke-width="1.6"${dash}/>${arrow(a.x, y2, -1)}`;
+      if (m.label) g += lines(a.x + SEQ.SELF_OUT + 10, m.y + SEQ.SELF_DROP / 2 + 4, [m.label], { size: 12.5, fill: T.body, anchor: "start" });
+    } else {
+      const dir = b.x > a.x ? 1 : -1;
+      g += `<line x1="${n2(a.x)}" y1="${n2(m.y)}" x2="${n2(b.x - dir * 1)}" y2="${n2(m.y)}" stroke="${T.ink}" stroke-width="1.6"${dash}/>${arrow(b.x, m.y, dir as 1 | -1)}`;
+      if (m.label) g += lines((a.x + b.x) / 2, m.y - 9, [m.label], { size: 12.5, fill: T.body });
+    }
+    parts.push(g + "</g>");
+  }
+  doc.nodes.forEach((n, i) => {
+    const p = geo.participants[i]!;
+    const rows = wrapText(n.label, Math.max(6, Math.floor((p.width - 24) / 7.2)), 2);
+    parts.push(`<g data-node="${esc(n.id)}"><rect x="${n2(p.x - p.width / 2)}" y="0" width="${p.width}" height="${SEQ.HEAD}" rx="12" fill="${T.paper}" stroke="${T.hairline}" stroke-width="1.5"/>${lines(p.x, SEQ.HEAD / 2 - (rows.length - 1) * 9.5 + 5, rows, { weight: 600 })}</g>`);
+  });
+  const left = geo.participants[0] ? geo.participants[0].x - geo.participants[0].width / 2 : 0;
+  return { body: parts.join(""), bounds: { x: left, y: 0, width: Math.max(1, geo.width - left), height: geo.height } };
+}
+
 /**
  * Render a flowchart, mind map, concept map or timeline to a standalone SVG
  * from the IR alone. Colours and shapes come from the document's own styling;
@@ -201,7 +233,9 @@ export function renderDiagramSvg(input: VisualisationIR): SvgResult {
 
   let body: string;
   let bounds: Rect;
-  if (doc.type === "timeline") {
+  if (doc.type === "sequence") {
+    ({ body, bounds } = drawSequence(doc));
+  } else if (doc.type === "timeline") {
     ({ body, bounds } = drawTimeline(doc));
   } else {
     const visible = doc.nodes.filter((n) => !hidden.has(n.id));

@@ -30,7 +30,7 @@ export function graphToDocument(graph: SemanticGraph, base?: VisualisationIR): V
     source: l.from,
     target: l.to,
     ...(l.label ? { label: l.label } : {}),
-    ...(l.directed === false ? { data: { directed: false } } : {}),
+    ...(l.directed === false || l.reply ? { data: { ...(l.directed === false ? { directed: false } : {}), ...(l.reply ? { reply: true } : {}) } } : {}),
   }));
   return applyLayout({
     ...seed,

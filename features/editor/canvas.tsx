@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { COLOR_VAR, getColor } from "@/lib/engine/semantics";
 import { CanvasMenu, type MenuTarget } from "./canvas-menu";
+import { EDGE_TYPES } from "./message-edge";
 import { isDecoration, toFlow } from "./flow-adapter";
 import { useEditor } from "./context";
 import { NODE_TYPES } from "./nodes";
@@ -29,6 +30,7 @@ const isDefaultView = (v: { x: number; y: number; zoom: number }) => v.x === 0 &
 const EMPTY_COPY = {
   flowchart: "This flowchart is empty. Add a step, or paste text into the Source panel and generate.",
   mindmap: "This mind map is empty. Add a central topic to begin.",
+  sequence: "This sequence diagram is empty. Add participants and messages, or write them in the Source panel as “Customer -> Shop: place order”.",
   orgchart: "This org chart is empty. Add the head of the organisation, then add the people who report to them, or paste an indented list into the Source panel.",
   conceptmap: "This concept map is empty. Add a concept, then connect concepts to describe how they relate.",
   timeline: "This timeline is empty. Add an event, or paste dated lines into the Source panel.",
@@ -137,6 +139,7 @@ export function EngineCanvas() {
         nodes={flow.nodes}
         edges={flow.edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStop={onNodeDragStop}
@@ -168,7 +171,7 @@ export function EngineCanvas() {
           <div className="pointer-events-auto max-w-sm rounded-card border border-border bg-card p-6 text-center">
             <p className="text-sm text-muted-foreground">{EMPTY_COPY[doc.type as keyof typeof EMPTY_COPY]}</p>
             <Button className="mt-4" size="sm" onClick={ed.addFirst}>
-              <Plus aria-hidden="true" /> {doc.type === "mindmap" ? "Add central topic" : doc.type === "orgchart" ? "Add head of organisation" : doc.type === "timeline" ? "Add event" : doc.type === "conceptmap" ? "Add concept" : "Add step"}
+              <Plus aria-hidden="true" /> {doc.type === "mindmap" ? "Add central topic" : doc.type === "sequence" ? "Add participant" : doc.type === "orgchart" ? "Add head of organisation" : doc.type === "timeline" ? "Add event" : doc.type === "conceptmap" ? "Add concept" : "Add step"}
             </Button>
           </div>
         </div>

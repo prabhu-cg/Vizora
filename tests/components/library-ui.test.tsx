@@ -546,6 +546,24 @@ describe("Workspace frame", () => {
     expect(fs).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("in full screen the canvas gets the whole width: one full-width column, not a collapsed first column", async () => {
+    const { container } = render(<Harness />);
+    const grid = () => container.querySelector("[style*='--cols']") as HTMLElement;
+    expect(grid().style.getPropertyValue("--cols")).toMatch(/^18rem|^2\.75rem/); // normal: panel, canvas, panel
+    await userEvent.click(screen.getByRole("button", { name: "Full-screen canvas (F)" }));
+    expect(grid().style.getPropertyValue("--cols")).toBe("minmax(0,1fr)");
+    expect(screen.getByRole("main", { name: "Canvas" })).toBeInTheDocument();
+    // The hidden panels take no grid cell (display: none), so the canvas is the only item and must be the only column.
+    for (const name of ["Data", "Settings"]) {
+      const panel = screen.getByRole("complementary", { name });
+      expect(panel).toHaveClass("hidden");
+      expect(panel).not.toHaveClass("lg:block"); // not shown at any size
+    }
+    await userEvent.keyboard("{Escape}");
+    expect(grid().style.getPropertyValue("--cols")).toMatch(/18rem/);
+    for (const name of ["Data", "Settings"]) expect(screen.getByRole("complementary", { name })).toHaveClass("lg:block");
+  });
+
   it("full screen is never remembered: you always arrive to a normal workspace", async () => {
     const first = render(<Harness />);
     await userEvent.click(screen.getByRole("button", { name: "Full-screen canvas (F)" }));

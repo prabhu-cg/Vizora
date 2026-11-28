@@ -21,6 +21,8 @@ export interface SemanticLink {
   to: string;
   label?: string;
   directed?: boolean;
+  /** Sequence diagrams: a reply, drawn dashed. */
+  reply?: boolean;
 }
 
 export interface SemanticGraph {

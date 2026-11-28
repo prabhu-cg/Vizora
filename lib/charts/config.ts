@@ -3,7 +3,7 @@ import { z } from "zod";
 export const CHART_KINDS = [
   "bar", "hbar", "line", "area", "pie", "donut", "scatter",
   "stacked-bar", "grouped-bar", "multi-line", "heatmap", "histogram", "treemap",
-  "stacked-100", "combo", "boxplot", "funnel", "kpi", "gantt",
+  "stacked-100", "combo", "boxplot", "funnel", "kpi", "gantt", "waterfall", "bubble",
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 
@@ -33,6 +33,8 @@ export const KIND_META: Record<ChartKind, KindMeta> = {
   boxplot: { label: "Box plot", group: "advanced", hint: "The spread of one numeric column: median, quartiles and outliers, per group." },
   funnel: { label: "Funnel", group: "advanced", hint: "Stages that shrink, such as sign-up to purchase." },
   kpi: { label: "Number tile", group: "basic", hint: "One headline figure, optionally compared with the previous period." },
+  waterfall: { label: "Waterfall", group: "advanced", hint: "How a start value becomes an end value through gains and losses." },
+  bubble: { label: "Bubble", group: "advanced", hint: "Two numeric columns as position, a third as size." },
   gantt: { label: "Gantt (schedule)", group: "advanced", hint: "Tasks as bars from a start date to an end date." },
 };
 
@@ -79,6 +81,8 @@ export const chartConfigSchema = z.object({
   palette: z.string().max(40).default("theme"),
   colors: z.record(z.string(), hex).default({}),
   smooth: z.boolean().default(false),
+  /** Waterfall: add a final bar with the overall result. */
+  showTotal: z.boolean().default(true),
   /** Number tile: text shown before and after the figure, such as "$" or "%". */
   prefix: z.string().max(10).default(""),
   suffix: z.string().max(10).default(""),

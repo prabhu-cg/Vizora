@@ -17,6 +17,8 @@ export function defaultLayoutFor(type: VisualisationType): IRLayout {
       return { algorithm: "tree", direction: "LR", spacing: { x: 90, y: 28 } };
     case "orgchart":
       return { algorithm: "tree", direction: "TB", spacing: { x: 28, y: 56 } };
+    case "sequence":
+      return { algorithm: "linear", direction: "TB", spacing: { x: 40, y: 40 } };
     case "conceptmap":
       return { algorithm: "layered", direction: "TB", spacing: { x: 90, y: 110 } };
     case "timeline":

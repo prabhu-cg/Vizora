@@ -1,11 +1,12 @@
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import { connectionSides, rectOf } from "@/lib/engine/edges";
-import { laneGeometry, timelineGeometry, withLanePositions } from "@/lib/engine";
+import { laneGeometry, sequenceGeometry, timelineGeometry, withLanePositions, SEQ } from "@/lib/engine";
 import { hiddenNodeIds } from "@/lib/engine/ops";
 import { mindTree } from "@/lib/engine/mindmap-tree";
 import { COLOR_VAR, getColor, isDirected, isEngineType, isTreeType } from "@/lib/engine/semantics";
 import type { VisualisationIR } from "@/types/visualisation";
 import type { Selection } from "./context";
+import { MESSAGE_MARKER } from "./message-edge";
 
 export interface ItemData extends Record<string, unknown> {
   /** Only present for timeline cards. */
@@ -14,11 +15,20 @@ export interface ItemData extends Record<string, unknown> {
   outward?: "left" | "right";
   childCount?: number;
   isRoot?: boolean;
+  /** Sequence diagrams: where each message meets this participant's lifeline. */
+  handles?: SeqHandle[];
 }
 
 export interface AxisData extends Record<string, unknown> {
   length: number;
   horizontal: boolean;
+}
+
+export interface SeqHandle {
+  id: string;
+  type: "source" | "target";
+  /** Distance down from the top of the participant. */
+  y: number;
 }
 
 export interface LaneData extends Record<string, unknown> {
@@ -52,6 +62,7 @@ export function toFlow(
   const selectedEdges = new Set(selection.edges);
   const tree = isTreeType(doc.type) ? mindTree(doc) : undefined;
   const geo = doc.type === "timeline" ? timelineGeometry(doc) : undefined;
+  const seq = doc.type === "sequence" ? sequenceGeometry(doc) : undefined;
   const rootRect = tree?.rootId ? rectOf(tree.byId.get(tree.rootId)!) : undefined;
   const draggable = doc.type === "flowchart" || doc.type === "conceptmap";
 
@@ -94,6 +105,13 @@ export function toFlow(
     const r = rectOf(n);
     const data: ItemData = {};
     if (geo) data.side = geo.sides.get(n.id);
+    if (seq) {
+      const i = seq.participants.findIndex((p) => p.id === n.id);
+      data.handles = seq.messages.flatMap((m): SeqHandle[] => [
+        ...(m.from === i ? [{ id: `s${m.index}`, type: "source" as const, y: m.y }] : []),
+        ...(m.to === i ? [{ id: `t${m.index}`, type: "target" as const, y: m.self ? m.y + SEQ.SELF_DROP : m.y }] : []),
+      ]);
+    }
     if (tree) {
       data.childCount = tree.children.get(n.id)?.length ?? 0;
       data.isRoot = n.id === tree.rootId;
@@ -115,7 +133,26 @@ export function toFlow(
 
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
   const edges: Edge[] = [];
-  if (doc.type !== "timeline") {
+  if (seq) {
+    const ids = seq.participants.map((p) => p.id);
+    for (const m of seq.messages) {
+      const a = byId.get(ids[m.from]!), b = byId.get(ids[m.to]!);
+      edges.push({
+        id: m.edgeId,
+        source: ids[m.from]!,
+        target: ids[m.to]!,
+        sourceHandle: `s${m.index}`,
+        targetHandle: `t${m.index}`,
+        type: "message",
+        label: m.label,
+        data: { reply: m.reply, self: m.self },
+        selected: selectedEdges.has(m.edgeId),
+        markerEnd: MESSAGE_MARKER("var(--foreground)"),
+        ariaLabel: `${m.reply ? "Reply" : "Message"} ${m.index + 1}: ${a?.label ?? "?"} to ${b?.label ?? "?"}${m.label ? `: ${m.label}` : ""}`,
+        interactionWidth: 24,
+      });
+    }
+  } else if (doc.type !== "timeline") {
     for (const e of doc.edges) {
       const a = byId.get(e.source), b = byId.get(e.target);
       if (!a || !b || hidden.has(a.id) || hidden.has(b.id)) continue;

@@ -127,6 +127,10 @@ export function planConversion(doc: VisualisationIR, to: EngineType): Conversion
     return { ...base, blocked: from === "chart" ? "A chart is built from data, not from nodes, so it cannot become a diagram." : "This type cannot be converted.", lossless: false };
   }
   if (from === to) return { ...base, changes: [], result: doc, lossless: true };
+  // A sequence diagram is about time and who talks to whom, which no other type can hold (and no other type becomes one).
+  if (from === "sequence" || to === "sequence") {
+    return { ...base, blocked: from === "sequence" ? "A sequence diagram records messages in time order between participants, which no other diagram can hold. Create a new visualisation instead." : "Other diagrams do not say who sends what to whom, so they cannot become a sequence diagram. Write the messages in a new sequence diagram instead.", lossless: false };
+  }
   if (doc.nodes.length === 0) return done([{ text: "It is empty, so only the type changes.", severity: "info" }], finish(doc, to, [], []));
 
   const changes: Change[] = [];
