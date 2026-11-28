@@ -24,6 +24,7 @@ const SECTIONS: { cap: Capability; heading?: string }[] = [
   { cap: byId(CAPABILITIES, "conceptmaps") },
   { cap: byId(CAPABILITIES, "timelines") },
   { cap: byId(CAPABILITIES, "charts") },
+  { cap: byId(CAPABILITIES, "flows") },
   { cap: byId(CAPABILITIES, "dashboards"), heading: "Dashboard creation" },
   { cap: byId(WORKSPACE_FEATURES, "editing") },
   { cap: byId(WORKSPACE_FEATURES, "projects") },

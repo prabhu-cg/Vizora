@@ -11,7 +11,7 @@ export const AVAILABILITY_LABEL: Record<Availability, string> = {
   planned: "Planned",
 };
 
-export type VisualKind = "flowchart" | "mindmap" | "orgchart" | "sequence" | "conceptmap" | "timeline" | "chart" | "dashboard";
+export type VisualKind = "flowchart" | "mindmap" | "orgchart" | "sequence" | "sankey" | "conceptmap" | "timeline" | "chart" | "dashboard";
 
 export interface Capability {
   id: string;
@@ -115,7 +115,7 @@ export const CAPABILITIES: Capability[] = [
     title: "Data visualisation",
     status: "available",
     visual: "chart",
-    summary: "Turn a table of data into the right chart, with a plain-language reason for the recommendation.",
+    summary: "Turn a table of data into the right chart, from bars and lines to Gantt schedules, waterfalls and Sankey flows, with a plain-language reason for the recommendation.",
     today: [
       "Import CSV, TSV, JSON or Excel (.xlsx) files, paste straight from a spreadsheet, or type data in; everything is read in your browser",
       "Column types, dates, missing values and duplicate rows are detected and shown in a preview, and you can correct any column's type",
@@ -126,6 +126,20 @@ export const CAPABILITIES: Capability[] = [
       "Table view: your data as a sortable, searchable, filterable table, with chosen columns in your order and shaded numbers (colour scale or data bars); export it as CSV or an image of the first 40 rows",
     ],
     next: ["Gantt task dependencies", "Further chart types", "Custom number and date formats", "Older spreadsheet formats such as .xls"],
+  },
+  {
+    id: "flows",
+    title: "Sankey flow charts",
+    status: "available",
+    visual: "sankey",
+    summary: "See where things come from and where they go: visitors across pages, budget across teams, users across stages.",
+    today: [
+      "Pick a From column, a To column and a size, or count rows; repeated flows are added up and a stage in both columns is one stage",
+      "Recommended automatically when your columns are named like a source and a target, such as Source and Target, or From and To",
+      "Flows only run one way, so any that loop back to an earlier stage are left out, smallest first, with a note telling you how many",
+      "Filter the rows, colour the stages, and export as PNG, SVG, a dashboard tile, an embeddable page or CSV of the flows",
+    ],
+    next: ["Dragging stages to reorder them", "Looping flows"],
   },
   {
     id: "dashboards",

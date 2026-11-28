@@ -98,6 +98,31 @@ export function SequenceVisual(props: P) {
   );
 }
 
+export function SankeyVisual(props: P) {
+  // Flows are thick, translucent bands between stage bars; band width is the size of the flow.
+  const band = (y1: number, y2: number, x1: number, x2: number, w: number, accent = false) => (
+    <path d={`M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`} fill="none" strokeWidth={w} className={accent ? "stroke-primary/60" : "stroke-muted-foreground/35"} />
+  );
+  return (
+    <Svg {...props}>
+      {band(40, 30, 28, 118, 22, true)}
+      {band(66, 92, 28, 118, 16)}
+      {band(36, 28, 124, 206, 12, true)}
+      {band(98, 62, 124, 206, 14)}
+      {band(106, 122, 124, 206, 8)}
+      <rect x="22" y="22" width="8" height="62" rx="2" className="fill-foreground" />
+      <rect x="116" y="18" width="8" height="30" rx="2" className="fill-foreground" />
+      <rect x="116" y="76" width="8" height="40" rx="2" className="fill-foreground" />
+      <rect x="204" y="16" width="8" height="24" rx="2" className={ACCENT} />
+      <rect x="204" y="52" width="8" height="22" rx="2" className="fill-foreground" />
+      <rect x="204" y="114" width="8" height="16" rx="2" className="fill-foreground" />
+      <text x="26" y="104" textAnchor="middle" className={TXT}>Source</text>
+      <text x="120" y="134" textAnchor="middle" className={TXT}>Stage</text>
+      <text x="208" y="146" textAnchor="middle" className={TXT}>Goal</text>
+    </Svg>
+  );
+}
+
 export function OrgchartVisual(props: P) {
   const elbow = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1} V${(y1 + y2) / 2} H${x2} V${y2}`;
   const people: [number, number, string][] = [[46, 60, "Design"], [120, 60, "Eng"], [194, 60, "Growth"]];
@@ -217,6 +242,7 @@ const VISUALS: Record<VisualKind, (p: P) => React.JSX.Element> = {
   mindmap: MindmapVisual,
   orgchart: OrgchartVisual,
   sequence: SequenceVisual,
+  sankey: SankeyVisual,
   conceptmap: ConceptmapVisual,
   timeline: TimelineVisual,
   chart: ChartVisual,
@@ -228,6 +254,7 @@ const LABELS: Record<VisualKind, string> = {
   mindmap: "Illustration of a mind map branching from one topic",
   orgchart: "Illustration of an org chart with one head, three managers and two reports",
   sequence: "Illustration of a sequence diagram with three participants and three messages",
+  sankey: "Illustration of a Sankey chart: flows of different widths between three columns of stages",
   conceptmap: "Illustration of a concept map with labelled links",
   timeline: "Illustration of a timeline with five milestones",
   chart: "Illustration of a bar and line chart",
