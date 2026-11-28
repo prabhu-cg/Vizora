@@ -21,7 +21,7 @@ import { errorMessage, notify } from "@/lib/notify";
 import type { ProjectWithStats } from "@/types/project";
 import { ProjectCard, type ProjectActions } from "./project-card";
 import { ProjectFormDialog } from "./project-form-dialog";
-import { VisualisationRow } from "./visualisation-row";
+import { VisualisationCard } from "./visualisation-card";
 
 const isSort = (v: unknown): v is ProjectSort => typeof v === "string" && v in PROJECT_SORTS;
 
@@ -113,9 +113,9 @@ export function DashboardView() {
               {vm.length > 0 && (
                 <section aria-labelledby="found-viz">
                   <h2 id="found-viz" className="mb-3 text-lg">Visualisations</h2>
-                  <ul className="grid gap-3">
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {vm.map((v) => (
-                      <VisualisationRow key={v.id} item={v} context={names.get(v.projectId)} />
+                      <VisualisationCard key={v.id} item={v} context={names.get(v.projectId)} />
                     ))}
                   </ul>
                 </section>

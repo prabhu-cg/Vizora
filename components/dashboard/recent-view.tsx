@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { useAllVisualisations, useProjects } from "@/features/projects/hooks";
 import { sortProjects } from "@/lib/library/sort";
-import { VisualisationRow } from "./visualisation-row";
+import { VisualisationCard } from "./visualisation-card";
 
 /** What you worked on most recently: projects and visualisations, newest first. */
 export function RecentView() {
@@ -56,9 +56,9 @@ export function RecentView() {
           {recentViz.length === 0 ? (
             <p className="rounded-card border border-dashed border-border-strong p-6 text-sm text-muted-foreground">Nothing yet. Open a project and create a visualisation.</p>
           ) : (
-            <ul className="grid gap-3">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {recentViz.map((v) => (
-                <VisualisationRow key={v.id} item={v} context={names.get(v.projectId)} />
+                <VisualisationCard key={v.id} item={v} context={names.get(v.projectId)} />
               ))}
             </ul>
           )}

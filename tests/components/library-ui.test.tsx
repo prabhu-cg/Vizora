@@ -222,7 +222,7 @@ describe("Recent page", () => {
     const viz = screen.getByRole("heading", { name: "Recent visualisations" }).closest("section")!;
     expect(within(viz).getByText("Interview themes")).toBeInTheDocument();
     expect(within(viz).getAllByText(/Edited just now/).length).toBeGreaterThan(0);
-    expect(within(viz).getByText("Research")).toBeInTheDocument(); // which project it belongs to
+    expect(within(viz).getByText("In Research")).toBeInTheDocument(); // which project it belongs to
   });
   it("explains itself when there is nothing yet", async () => {
     renderWith(createTestStorage(), <RecentView />);
