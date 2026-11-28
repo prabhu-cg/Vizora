@@ -124,7 +124,7 @@ export const CAPABILITIES: Capability[] = [
       "Edit titles, axis labels, legend, colours, data labels, tooltips, sorting, top-N limits and filters",
       "Make charts presentable: show numbers as percentages, currency or compact figures, write dates as “Mar 2026”, add a note and a source line under the chart, and point at a bar or point with a short callout",
       "Inspect the numbers behind any chart, and a profile of each column",
-      "Table view: your data as a sortable, searchable, filterable table, with chosen columns in your order, numbers shown as percentages or currency, and shaded numbers (colour scale or data bars); export it as CSV or an image of the first 40 rows",
+      "Table view: your data as a sortable, searchable, filterable table, with chosen columns in your order, numbers shown as percentages or currency, and shaded numbers (colour scale or data bars); export it as CSV, as a PDF with every row as selectable text, or as an image of the first 40 rows",
     ],
     next: ["Gantt task dependencies", "Further chart types", "Older spreadsheet formats such as .xls"],
   },
@@ -228,14 +228,14 @@ export const WORKSPACE_FEATURES: Capability[] = [
     summary: "Take your work with you.",
     today: [
       "PNG and SVG images that keep your colours, shapes and labels",
-      "A printable PDF of any visualisation that has something to draw: an A4 page for a diagram or chart, one tall page for a long table, and a dashboard on one page (the picture is an image, so its text cannot be selected)",
-      "A PDF report of a whole project: a cover with contents and page numbers, then a page for each visualisation with its title, kind and description",
+      "A printable PDF of any visualisation that has something to draw: an A4 page for a diagram or chart (the picture is an image, so its text cannot be selected), every row of a table as selectable text over as many pages as it needs, and a dashboard on one page",
+      "A PDF report of a whole project: a cover with contents and page numbers, then each visualisation starting on its own page with its title, kind and description; tables are text and run over as many pages as they need",
       "CSV of the data behind a chart, or of the dataset itself",
       "Editable Vizora JSON, a lossless copy of the visualisation",
       "Copy embed code or an HTML page with the picture inline, to paste into any web page (a static snapshot that does not update)",
       "A backup of everything, or of one project, in one file; restoring checks the file first and never overwrites existing work",
     ],
-    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "Selectable text inside PDFs (today the pictures are images)", "Importing a single exported visualisation file"],
+    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "Selectable text inside charts and diagrams in a PDF (today they are images)", "Importing a single exported visualisation file"],
   },
 ];
 

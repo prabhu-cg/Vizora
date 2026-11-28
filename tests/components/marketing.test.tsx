@@ -132,8 +132,8 @@ describe("no misleading claims", () => {
   it("things that do not exist are not claimed as working", () => {
     const claimed = [...CAPABILITIES, ...WORKSPACE_FEATURES].flatMap((c) => c.today).join("\n");
     expect(claimed).not.toMatch(/\bAI\b|\.xls\b|combination chart|dashboard-wide|live data|real-time|cloud/i);
-    // PDF is claimed only where it exists: dashboards, any visualisation with something to draw, and a project report.
-    for (const line of claimed.split("\n").filter((l) => /PDF/.test(l))) expect(line).toMatch(/dashboard|any visualisation|whole project|that has something to draw/i);
+    // PDF is claimed only where it exists: dashboards, any visualisation with something to draw, a table's every row, and a project report.
+    for (const line of claimed.split("\n").filter((l) => /PDF/.test(l))) expect(line).toMatch(/dashboard|any visualisation|whole project|that has something to draw|PDF with every row/i);
     // ...and its limit is stated: the pictures are images, so their text cannot be selected.
     expect(WORKSPACE_FEATURES.find((c) => c.id === "exporting")!.today.join("\n")).toMatch(/text cannot be selected/);
   });

@@ -72,10 +72,15 @@ export function createPdfExporter(render: (doc: VisualisationIR) => Promise<SvgR
   return {
     id: "pdf",
     label: "PDF document",
-    description: "A printable page. A dashboard is one page, as tall as it needs.",
+    description: "A printable page. A table runs over as many pages as it needs, as text; a dashboard is one page.",
     feature: "export.pdf",
     supports: drawable,
     async run(doc) {
+      if (doc.type === "table") {
+        // A table is drawn as text over as many pages as it needs, not as a picture of its first rows.
+        const { tableToPdf } = await import("./table-pdf");
+        return { filename: `${slugify(doc.title, "table")}.pdf`, blob: await tableToPdf(doc, rasterise) };
+      }
       const svg = await render(doc);
       const blob = doc.type === "dashboard" ? await svgToPdf(svg, doc.title, rasterise) : await svgToDocumentPdf(svg, doc.title, rasterise);
       return { filename: `${slugify(doc.title, doc.type === "dashboard" ? "dashboard" : "visualisation")}.pdf`, blob };

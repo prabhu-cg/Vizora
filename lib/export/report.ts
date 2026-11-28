@@ -1,5 +1,7 @@
 import type { VisualisationIR, VisualisationType } from "@/types/visualisation";
 import { A4, fitOnA4, MARGIN, toBytes, type Rasterise } from "./pdf";
+import { addPageNumbers, isWritable, put, rgb } from "./pdf-text";
+import { drawTable, planTable } from "./table-pdf";
 import { drawable } from "./drawable";
 import type { SvgResult } from "./svg";
 import { EXPORT_THEME as T } from "./svg-theme";
@@ -15,6 +17,8 @@ export interface ReportProject {
   visualisations: VisualisationIR[];
 }
 
+export { isWritable };
+
 export interface ReportOptions {
   render: (doc: VisualisationIR) => Promise<SvgResult>;
   rasterise: Rasterise;
@@ -24,15 +28,6 @@ export interface ReportOptions {
   now?: Date;
   signal?: AbortSignal;
 }
-
-type Pdf = InstanceType<typeof import("jspdf").jsPDF>;
-
-/** What the PDF's built-in font can write. Anything else is drawn as a picture of the text instead of garbled. */
-const WIN_ANSI = /^[\n -~ -ÿ–—‘’“”•…€]*$/;
-export const isWritable = (s: string): boolean => WIN_ANSI.test(s);
-
-const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const describeSize = (d: VisualisationIR): string => {
   const rows = d.data.datasets.reduce((n, x) => n + x.rows.length, 0);
@@ -52,42 +47,12 @@ export function withoutTitle(doc: VisualisationIR): VisualisationIR {
 
 const longDate = (d: Date) => d.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
 
-/** Draws wrapped text at (x, y) and returns the height it used. Text the font cannot write becomes an image of the text. */
-async function put(doc: Pdf, rasterise: Rasterise, text: string, x: number, y: number, o: { size: number; bold?: boolean; colour?: string; width: number; maxLines?: number; lineHeight?: number }): Promise<number> {
-  const lh = o.size * (o.lineHeight ?? 1.3);
-  const colour = rgb(o.colour ?? T.ink);
-  if (isWritable(text)) {
-    doc.setFont("helvetica", o.bold ? "bold" : "normal").setFontSize(o.size).setTextColor(colour[0], colour[1], colour[2]);
-    let lines: string[] = doc.splitTextToSize(text, o.width);
-    if (o.maxLines && lines.length > o.maxLines) {
-      lines = lines.slice(0, o.maxLines);
-      lines[lines.length - 1] = lines[lines.length - 1]!.replace(/\s*\S{0,3}$/, "") + "…";
-    }
-    lines.forEach((line, i) => doc.text(line, x, y + i * lh, { baseline: "top" }));
-    return lines.length * lh;
-  }
-  // Wrap by an estimate of width: this is the rare path (other scripts, emoji), so approximate is fine.
-  const per = Math.max(8, Math.floor(o.width / (o.size * 0.58)));
-  const words = text.split(/\s+/);
-  let lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > per && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim();
-  }
-  if (cur) lines.push(cur);
-  if (o.maxLines && lines.length > o.maxLines) { lines = lines.slice(0, o.maxLines); lines[lines.length - 1] += "…"; }
-  const h = lines.length * lh;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${o.width}" height="${Math.ceil(h)}" viewBox="0 0 ${o.width} ${Math.ceil(h)}">${lines.map((l, i) => `<text x="0" y="${i * lh + o.size}" font-size="${o.size}" font-weight="${o.bold ? 700 : 400}" fill="${o.colour ?? T.ink}" font-family="${esc(T.font)}">${esc(l)}</text>`).join("")}</svg>`;
-  const png = await toBytes(await rasterise(svg, o.width, Math.ceil(h), 3));
-  doc.addImage(png, "PNG", x, y, o.width, h);
-  return h;
-}
-
 /**
  * A multi-page PDF report of a project: a cover with the project's name, description and contents
- * (with page numbers), then one page per visualisation with its title, kind, description and picture.
- * Visualisations with nothing to draw yet are listed on the cover and given no page.
- * Pictures are images, so only the headings and descriptions are selectable text.
+ * (with page numbers), then the visualisations in order, each starting on its own page with its title,
+ * kind and description. Diagrams and charts are pictures; a table is drawn as real text and runs over as
+ * many pages as it needs, so every row is there. Visualisations with nothing to draw yet are listed on the
+ * cover and given no page.
  */
 export async function buildProjectReport(project: ReportProject, opts: ReportOptions): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
@@ -100,7 +65,7 @@ export async function buildProjectReport(project: ReportProject, opts: ReportOpt
   doc.setProperties({ title: `${project.name}: report`, creator: "Vizora" });
   const innerW = A4.w - 2 * MARGIN;
 
-  // ── Cover ───────────────────────────────────────────────────────────────
+  // ── Cover (the contents are added at the end, when every page number is known) ──
   let y = 96;
   doc.setFillColor(...rgb(T.amber));
   doc.rect(MARGIN, 64, 48, 5, "F");
@@ -108,13 +73,67 @@ export async function buildProjectReport(project: ReportProject, opts: ReportOpt
   if (project.description.trim()) y += await put(doc, rasterise, project.description.trim(), MARGIN, y, { size: 12, colour: T.body, width: innerW, maxLines: 6, lineHeight: 1.45 }) + 10;
   const count = project.visualisations.length;
   y += await put(doc, rasterise, `${count} visualisation${count === 1 ? "" : "s"} · Prepared ${longDate(now)}`, MARGIN, y, { size: 10, colour: T.muted, width: innerW }) + 28;
+  const contentsTop = y;
 
+  /** Title, kind and description at the top of a visualisation's first page. Returns where the content can start. */
+  const heading = async (v: VisualisationIR, pageW: number): Promise<number> => {
+    const tw = pageW - 2 * MARGIN;
+    let ty = MARGIN;
+    ty += await put(doc, rasterise, v.title, MARGIN, ty, { size: 17, bold: true, width: tw, maxLines: 1, lineHeight: 1.25 }) + 2;
+    ty += await put(doc, rasterise, `${TYPE_LABEL[v.type]} · ${describeSize(v)}`, MARGIN, ty, { size: 9.5, colour: T.muted, width: tw }) + 4;
+    if (v.description.trim()) ty += (await put(doc, rasterise, v.description.trim(), MARGIN, ty + 4, { size: 10.5, colour: T.body, width: tw, maxLines: 3, lineHeight: 1.4 })) + 4;
+    return ty + 12;
+  };
+
+  // ── The visualisations ──────────────────────────────────────────────────
+  const pageOf = new Map<string, number>();
+  onProgress?.(0, pages.length);
+  for (let i = 0; i < pages.length; i++) {
+    if (signal?.aborted) throw new DOMException("The report was cancelled.", "AbortError");
+    const v = pages[i]!;
+
+    if (v.type === "table") {
+      const plan = await planTable(v);
+      doc.addPage("a4", plan.landscape ? "landscape" : "portrait");
+      pageOf.set(v.id, doc.getNumberOfPages());
+      await drawTable(doc, plan, { rasterise, heading: (_pdf, pageW) => heading(v, pageW) });
+      onProgress?.(i + 1, pages.length);
+      continue;
+    }
+
+    const svg = await render(withoutTitle(v));
+    const bytes = await toBytes(await rasterise(svg.svg, svg.width, svg.height, 2));
+    // The picture goes under the heading, so the heading's height is estimated to choose the page.
+    const landscape = svg.width >= svg.height;
+    const textW = (landscape ? A4.h : A4.w) - 2 * MARGIN;
+    const headH = 26 + (v.description.trim() ? 8 + Math.min(3, Math.ceil(v.description.trim().length / (textW / 5.8))) * 15 : 0) + 18;
+    const fit = fitOnA4(svg.width, svg.height, MARGIN + headH);
+
+    let pageW: number, ix: number, iy: number, iw: number, ih: number;
+    if (fit) {
+      ({ pageW, x: ix, y: iy, w: iw, h: ih } = fit);
+      doc.addPage("a4", fit.landscape ? "landscape" : "portrait");
+    } else {
+      pageW = A4.w;
+      const scale = Math.min(innerW / svg.width, (14_000 - MARGIN - headH - MARGIN) / svg.height);
+      iw = svg.width * scale; ih = svg.height * scale; ix = (pageW - iw) / 2; iy = MARGIN + headH;
+      doc.addPage([pageW, iy + ih + MARGIN], "portrait");
+    }
+    pageOf.set(v.id, doc.getNumberOfPages());
+    await heading(v, pageW);
+    doc.addImage(bytes, "PNG", ix, iy, iw, ih);
+    onProgress?.(i + 1, pages.length);
+  }
+
+  // ── Contents, back on the cover ─────────────────────────────────────────
+  doc.setPage(1);
+  y = contentsTop;
   if (pages.length + empty.length > 0) {
     y += await put(doc, rasterise, "Contents", MARGIN, y, { size: 14, bold: true, width: innerW }) + 8;
     const rowH = 20;
     const limit = A4.h - MARGIN - 24;
     const entries = [
-      ...pages.map((v, i) => ({ v, page: i + 2 })),
+      ...pages.map((v) => ({ v, page: pageOf.get(v.id) })),
       ...empty.map((v) => ({ v, page: undefined as number | undefined })),
     ];
     let shown = 0;
@@ -135,48 +154,6 @@ export async function buildProjectReport(project: ReportProject, opts: ReportOpt
     await put(doc, rasterise, "This project has no visualisations yet.", MARGIN, y, { size: 12, colour: T.muted, width: innerW });
   }
 
-  // ── One page per visualisation ──────────────────────────────────────────
-  onProgress?.(0, pages.length);
-  for (let i = 0; i < pages.length; i++) {
-    if (signal?.aborted) throw new DOMException("The report was cancelled.", "AbortError");
-    const v = pages[i]!;
-    const svg = await render(withoutTitle(v));
-    const bytes = await toBytes(await rasterise(svg.svg, svg.width, svg.height, 2));
-
-    // Heading height depends on the text, and the picture goes under it: measure first on a scratch pass.
-    const headTop = MARGIN;
-    const landscape = svg.width >= svg.height;
-    const textW = (landscape ? A4.h : A4.w) - 2 * MARGIN;
-    const headH = 26 + (v.description.trim() ? 8 + Math.min(3, Math.ceil(v.description.trim().length / (textW / 5.8))) * 15 : 0) + 18;
-    const fit = fitOnA4(svg.width, svg.height, headTop + headH);
-
-    let pageW: number, pageH: number, ix: number, iy: number, iw: number, ih: number;
-    if (fit) {
-      ({ pageW, pageH, x: ix, y: iy, w: iw, h: ih } = fit);
-      doc.addPage("a4", fit.landscape ? "landscape" : "portrait");
-    } else {
-      pageW = A4.w;
-      const scale = Math.min(innerW / svg.width, (14_000 - headTop - headH - MARGIN) / svg.height);
-      iw = svg.width * scale; ih = svg.height * scale; ix = (pageW - iw) / 2; iy = headTop + headH;
-      pageH = iy + ih + MARGIN;
-      doc.addPage([pageW, pageH], "portrait");
-    }
-    const tw = pageW - 2 * MARGIN;
-    let ty = headTop;
-    ty += await put(doc, rasterise, v.title, MARGIN, ty, { size: 17, bold: true, width: tw, maxLines: 1, lineHeight: 1.25 }) + 2;
-    ty += await put(doc, rasterise, `${TYPE_LABEL[v.type]} · ${describeSize(v)}`, MARGIN, ty, { size: 9.5, colour: T.muted, width: tw }) + 4;
-    if (v.description.trim()) await put(doc, rasterise, v.description.trim(), MARGIN, ty + 4, { size: 10.5, colour: T.body, width: tw, maxLines: 3, lineHeight: 1.4 });
-    doc.addImage(bytes, "PNG", ix, iy, iw, ih);
-    onProgress?.(i + 1, pages.length);
-  }
-
-  // ── Page numbers ────────────────────────────────────────────────────────
-  const total = doc.getNumberOfPages();
-  for (let p = 1; p <= total; p++) {
-    doc.setPage(p);
-    const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
-    doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...rgb(T.muted));
-    doc.text(`Page ${p} of ${total}`, w / 2, h - 18, { align: "center" });
-  }
+  addPageNumbers(doc);
   return doc.output("blob");
 }
