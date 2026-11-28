@@ -351,7 +351,7 @@ describe("Project page", () => {
     expect(await screen.findByRole("menuitem", { name: /Export as PNG image/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Export as SVG image/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Export as Vizora JSON/ })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /PDF/ })).toBeNull(); // PDF is for dashboards
+    expect(screen.getByRole("menuitem", { name: /Export as PDF/ })).toBeInTheDocument(); // any visualisation with something to draw
     await userEvent.click(screen.getByRole("menuitem", { name: /Export as Vizora JSON/ }));
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
   });
@@ -606,3 +606,26 @@ describe("usePersistentState", () => {
 });
 
 void names;
+
+describe("Project report", () => {
+  it("makes a PDF report of the project and says what is in it", async () => {
+    const report = await import("@/lib/library/report-actions");
+    const spy = vi.spyOn(report, "downloadProjectReport").mockImplementation(async (_s, _p, o) => {
+      o?.onProgress?.(1, 3);
+      return { pages: 3, filename: "product-launch-report.pdf" };
+    });
+    const { s, product } = await seed();
+    renderWith(s, <ProjectView projectId={product.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Report (PDF)" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0]![1]).toMatchObject({ id: product.id, name: "Product launch" });
+    spy.mockRestore();
+  });
+
+  it("is not offered for a project with nothing in it", async () => {
+    const s = createTestStorage();
+    const empty = await s.projects.create({ name: "Empty" });
+    renderWith(s, <ProjectView projectId={empty.id} />);
+    expect(await screen.findByRole("button", { name: "Report (PDF)" })).toBeDisabled();
+  });
+});

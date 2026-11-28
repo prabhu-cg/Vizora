@@ -82,6 +82,6 @@ Export menu: **Copy embed code** (an inline-SVG `<figure>` with unique ids, flui
 ## Known gaps (honest status)
 - Reordering uses up/down buttons, not drag and drop. Storage size is estimated from saved records, not measured by the browser. Full-screen uses the browser Fullscreen API where available and falls back to hiding the panels.
 - Visual verification in a real browser was **not performed** (browser tooling unavailable); UI behaviour is covered by jsdom tests and a production build only. Please click through once: create project → diagram → add nodes → refresh → import CSV chart → export/import backup.
-- AI-assisted generation does not exist; `.xls` import and PDF export of single charts/diagrams do not either. `table` exists in the IR but has no renderer and is not creatable.
+- AI-assisted generation does not exist; `.xls` import and selectable text inside PDF pictures do not either. `table` exists in the IR but has no renderer and is not creatable.
 - Mind maps and timelines position themselves; you rearrange a mind map via the Inspector ("Move under…", move up/down) rather than by dragging.
 - Visualisation list queries load full records (summaries are denormalised in `meta`, but IndexedDB still reads whole values). Split into a separate documents store if datasets get large.

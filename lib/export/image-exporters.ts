@@ -1,6 +1,6 @@
-import { readDashboard, resolveChart } from "@/lib/charts";
-import { isEngineType } from "@/lib/engine/semantics";
+import { resolveChart } from "@/lib/charts";
 import type { VisualisationIR } from "@/types/visualisation";
+import { drawable } from "./drawable";
 import { createPdfExporter } from "./pdf";
 import { svgToPng } from "./png";
 import { slugify } from "./slug";
@@ -8,7 +8,7 @@ import { renderDiagramSvg, type SvgResult } from "./svg";
 import { renderTableSvg } from "./table-svg";
 import type { Exporter } from "./types";
 
-export const drawable = (d: VisualisationIR) => isEngineType(d.type) || (d.type === "table" && d.data.datasets.some((x) => x.rows.length > 0)) || (d.type === "chart" && d.data.datasets.length > 0) || (d.type === "dashboard" && readDashboard(d.configuration.options).widgets.length > 0);
+export { drawable };
 
 /** Chart rendering pulls in ECharts, so it is loaded only when a chart is actually exported. */
 export async function renderSvgFor(doc: VisualisationIR): Promise<SvgResult> {

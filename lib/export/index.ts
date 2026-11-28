@@ -7,5 +7,6 @@ export { renderDiagramSvg } from "./svg";
 export { svgToPng } from "./png";
 export { slugify } from "./slug";
 export * from "./data-exporters";
-export { svgToPdf, createPdfExporter } from "./pdf";
+export { svgToPdf, svgToDocumentPdf, createPdfExporter, fitOnA4 } from "./pdf";
+export { buildProjectReport, isWritable, TYPE_LABEL, type ReportProject } from "./report";
 export * from "./embed";

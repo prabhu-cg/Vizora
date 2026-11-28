@@ -164,11 +164,11 @@ describe("PNG export", () => {
 });
 
 describe("export manager", () => {
-  it("offers PNG, SVG, HTML embed and JSON for drawable types, and only JSON for tables", () => {
+  it("offers PNG, SVG, HTML embed, PDF and JSON for drawable types, and only JSON for tables", () => {
     const m = createExportManager(createEntitlementService());
-    expect(m.available(make(SAMPLES.timeline, "timeline")).map((e) => e.id)).toEqual(["png", "svg", "html-embed", "vizora-json"]);
+    expect(m.available(make(SAMPLES.timeline, "timeline")).map((e) => e.id)).toEqual(["png", "svg", "html-embed", "pdf", "vizora-json"]);
     expect(m.available(createVisualisation({ title: "T", type: "table" })).map((e) => e.id)).toEqual(["vizora-json"]);
-    expect(m.available(make(SAMPLES.timeline, "timeline")).map((e) => e.id)).not.toContain("pdf"); // PDF is for dashboards
+    expect(m.available(createVisualisation({ title: "T", type: "chart" })).map((e) => e.id)).not.toContain("pdf"); // nothing to draw yet
     expect(pngExporter.supports!(createVisualisation({ title: "T", type: "chart" }))).toBe(false); // nothing to draw until data is added
   });
   it("JSON export is editable: re-reading it gives back the same document", async () => {

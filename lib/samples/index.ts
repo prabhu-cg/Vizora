@@ -35,13 +35,13 @@ Does the page pass review?
 Yes: Schedule the announcement
 No: Fix the issues
 Announce the launch`,
-  timeline: `Kick-off - 2027-01-11 [Planning]
-Brief signed off - 2027-01-25 [Planning]
-Landing page built - 2027-02-15 [Build]
-Review and fixes - 2027-02-26 [Build]
-Press and partner outreach - 2027-03-08 [Marketing]
-Launch day - 2027-03-16 [Marketing]
-First results review - 2027-04-13 [Planning]`,
+  timeline: `2027-01-11: Kick-off [Planning]
+2027-01-25: Brief signed off [Planning]
+2027-02-15: Landing page built [Build]
+2027-02-26: Review and fixes [Build]
+2027-03-08: Press and partner outreach [Marketing]
+2027-03-16: Launch day [Marketing]
+2027-04-13: First results review [Planning]`,
   orgchart: `Maya Singh - Head of Product
   Omar Haddad - Engineering lead
     Lena Fischer - Frontend engineer

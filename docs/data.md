@@ -10,7 +10,7 @@ Local-first and deterministic. No server, no paid API, no AI.
 | Query | `lib/charts/query.ts` | Pure `(dataset, config) → ChartData`: filters, grouping, aggregation, sorting, top-N, histogram bins, heatmap matrix, treemap tree. Every exclusion is reported in `notes`. |
 | Recommend | `lib/charts/recommend.ts` | Deterministic rules choose a chart, name the columns in the reason, and offer alternatives. |
 | Draw | `features/charts/echarts-option.ts` | `ChartData + config → ECharts option` (pure). One ECharts registration is shared by screen and export. |
-| Export | `lib/export/*`, `features/charts/*-svg.ts` | SVG is rendered server-side-style from the IR (no screenshots); PNG rasterises it; PDF embeds that image on one page sized to the dashboard. |
+| Export | `lib/export/*`, `features/charts/*-svg.ts` | SVG is rendered server-side-style from the IR (no screenshots); PNG rasterises it; PDF embeds that image: on an A4 page (landscape or portrait to suit it) for one visualisation, on one page sized to the dashboard for a dashboard, and one A4 page per visualisation after a cover in a project report (`lib/export/pdf.ts`, `lib/export/report.ts`). |
 
 ## Import
 - **Formats:** CSV, TSV, JSON (array of objects, array of arrays, `{"rows":[…]}` wrapper, or columns), Excel `.xlsx` (every sheet listed, one chosen), pasted spreadsheet cells, markdown tables, manual entry. `.xls`, `.xlsm`, `.xlsb`, `.ods` are refused with instructions.
@@ -38,5 +38,5 @@ Pure grid functions (`lib/charts/dashboard.ts`): add, remove, move, resize, dupl
 - Typed-in data is editable; imported and pasted datasets are read-only copies (inspect, filter, chart, export).
 - `.xls` and other spreadsheet formats are not supported. Excel formulas are read as their last saved values.
 - Scatter plots sample above 5,000 points; heatmaps cap at 50 × 50.
-- PDF export is for dashboards only, and charts in it are images, so text in a PDF is not selectable.
+- In PDFs the pictures are images, so text inside them is not selectable; only the report's headings and descriptions are. A table in a PDF shows its first 40 rows. Report headings the PDF font cannot write (other scripts, emoji) are drawn as pictures of the text.
 - Pointer drag/resize and canvas drawing cannot run in the test environment; their logic is unit-tested and the chart options are asserted, but the on-screen result should be checked in a browser.

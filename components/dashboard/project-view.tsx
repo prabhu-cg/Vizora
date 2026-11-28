@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowLeft, Copy, Download, Pencil, Plus, SearchX, Shapes, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, FileText, Pencil, Plus, SearchX, Shapes, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MoveVisualisationDrawer, RenameVisualisationDrawer } from "@/components/library/item-drawers";
 import { SearchBox, SortSelect } from "@/components/library/library-controls";
 import { RecencyBadge } from "@/components/library/recency-badge";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { LoadingState } from "@/components/shared/loading-state";
+import { LoadingState, Spinner } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { TYPE_META } from "@/components/visualisations/type-meta";
@@ -18,6 +18,7 @@ import { useProject, useProjectVisualisations, useProjects } from "@/features/pr
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useRequiredStorage } from "@/hooks/use-storage";
 import { downloadProjectBackup } from "@/lib/library/backup-actions";
+import { downloadProjectReport } from "@/lib/library/report-actions";
 import { searchVisualisations } from "@/lib/library/search";
 import { VISUALISATION_SORTS, moveId, sortVisualisations, type VisualisationSort } from "@/lib/library/sort";
 import { errorMessage, notify } from "@/lib/notify";
@@ -46,6 +47,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deletingProject, setDeletingProject] = useState(false);
+  const [report, setReport] = useState<{ done: number; total: number }>();
+  const reportAbort = useRef<AbortController | null>(null);
+  // Leaving the page stops a report that is still being prepared.
+  useEffect(() => () => reportAbort.current?.abort(), []);
   const [deleting, setDeleting] = useState<VisualisationSummary>();
   const [renaming, setRenaming] = useState<VisualisationSummary>();
   const [moving, setMoving] = useState<VisualisationSummary>();
@@ -90,6 +95,21 @@ export function ProjectView({ projectId }: { projectId: string }) {
     }
   };
 
+  const makeReport = async () => {
+    const controller = new AbortController();
+    reportAbort.current = controller;
+    setReport({ done: 0, total: Math.max(1, total) });
+    try {
+      const r = await downloadProjectReport(storage, p, { signal: controller.signal, onProgress: (done, count) => setReport({ done, total: Math.max(1, count) }) });
+      notify.success("Report downloaded", `${r.filename}: a cover and ${r.pages} visualisation${r.pages === 1 ? "" : "s"}.`);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) notify.error("Could not make the report", errorMessage(e));
+    } finally {
+      reportAbort.current = null;
+      setReport(undefined);
+    }
+  };
+
   const duplicate = async (v: VisualisationSummary) => {
     try {
       const copy = await storage.visualisations.duplicate(v.id);
@@ -117,6 +137,9 @@ export function ProjectView({ projectId }: { projectId: string }) {
                 notify.error("Could not duplicate the project", errorMessage(e));
               }
             }}><Copy aria-hidden="true" /> Duplicate</Button>
+            <Button variant="outline" disabled={total === 0 || report !== undefined} onClick={makeReport}>
+              {report ? <Spinner /> : <FileText aria-hidden="true" />} {report ? `Preparing page ${Math.min(report.done + 1, report.total)} of ${report.total}…` : "Report (PDF)"}
+            </Button>
             <Button variant="outline" onClick={async () => {
               try {
                 await downloadProjectBackup(storage, p);

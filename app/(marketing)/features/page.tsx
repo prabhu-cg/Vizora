@@ -112,7 +112,7 @@ function EditingPanel({ id }: { id: string }) {
           ["Safe in two tabs", "Vizora asks which version to keep rather than overwriting."],
         ]
       : [
-          ["PNG, SVG and PDF", "Images (and a dashboard PDF) that keep your colours, shapes and labels."],
+          ["PNG, SVG and PDF", "Images and printable pages that keep your colours, shapes and labels, and a PDF report of a whole project."],
           ["CSV", "The data behind a chart, or the dataset itself."],
           ["Vizora JSON", "A lossless, editable copy of one visualisation."],
           ["Full backup", "All projects in one file, restorable without overwriting."],

@@ -228,13 +228,14 @@ export const WORKSPACE_FEATURES: Capability[] = [
     summary: "Take your work with you.",
     today: [
       "PNG and SVG images that keep your colours, shapes and labels",
-      "A one-page PDF of a whole dashboard",
+      "A printable PDF of any visualisation that has something to draw: an A4 page for a diagram or chart, one tall page for a long table, and a dashboard on one page (the picture is an image, so its text cannot be selected)",
+      "A PDF report of a whole project: a cover with contents and page numbers, then a page for each visualisation with its title, kind and description",
       "CSV of the data behind a chart, or of the dataset itself",
       "Editable Vizora JSON, a lossless copy of the visualisation",
       "Copy embed code or an HTML page with the picture inline, to paste into any web page (a static snapshot that does not update)",
       "A backup of everything, or of one project, in one file; restoring checks the file first and never overwrites existing work",
     ],
-    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "PDF for single charts and diagrams", "Importing a single exported visualisation file"],
+    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "Selectable text inside PDFs (today the pictures are images)", "Importing a single exported visualisation file"],
   },
 ];
 
@@ -369,7 +370,7 @@ export const PLANS: Plan[] = [
       { text: "Rule-based text-to-visual (no AI)", status: "available" },
       { text: "CSV, JSON, Excel and pasted-data imports", status: "available" },
       { text: "Local storage with autosave", status: "available" },
-      { text: "Standard exports: PNG, SVG, CSV, PDF (dashboards) and editable JSON, plus full backup", status: "available" },
+      { text: "Standard exports: PNG, SVG, CSV, PDF and editable JSON, plus full backup and a project PDF report", status: "available" },
     ],
   },
   {
@@ -419,7 +420,7 @@ export const FAQS: Faq[] = [
   { q: "How well does it understand my text?", a: "It understands visible structure: numbered or bulleted steps, “if … otherwise …”, outlines, dates and statements like “A depends on B”. It does not understand arbitrary prose. When something is ambiguous or cannot be read, it tells you and leaves it for you to fix; it never invents steps, dates or relationships. A bare request such as “create a flowchart for onboarding” produces an empty flowchart, because there is nothing to structure." },
   { q: "Can I upload data?", a: "Yes. You can import CSV, TSV, JSON and Excel (.xlsx) files, paste data copied from a spreadsheet, or type it in. Files are read and processed in your browser; Vizora has no upload feature and does not send them anywhere, and your original file is never changed. Files up to 25 MB are accepted, older .xls files are not, and Vizora tells you clearly if a file cannot be read." },
   { q: "Where are my projects stored?", a: "In your browser, using IndexedDB on your own device. They are not stored on Vizora's servers. Clearing your browser's site data can remove them, so download a backup from Settings regularly." },
-  { q: "Can I export my visualisations?", a: "Yes. Export a PNG or SVG image that keeps your colours, shapes and labels, the data behind a chart as CSV, a whole dashboard as a one-page PDF, an editable Vizora JSON file, or a backup of everything. You can also copy embed code to paste a static picture into any web page; it does not update when you change the visualisation." },
+  { q: "Can I export my visualisations?", a: "Yes. Export a PNG or SVG image that keeps your colours, shapes and labels, the data behind a chart as CSV, any visualisation as a printable PDF, a whole project as a PDF report, an editable Vizora JSON file, or a backup of everything. You can also copy embed code to paste a static picture into any web page; it does not update when you change the visualisation." },
   { q: "Is my data sent to external services?", a: "Your projects, pasted text and imported files are not sent anywhere; they stay in your browser. The website is delivered by a hosting provider that sees standard request information, as any website does. The Privacy policy explains this in detail." },
   { q: "Will Vizora support AI?", a: "AI-assisted generation is planned for the Pro edition. It is not available today, and the Free edition will keep working without any AI service." },
   { q: "What is included in Pro?", a: "Pro is planned, with an indicative price of £9 per month. The intended features are AI-assisted generation, advanced visualisations, document intelligence, cloud synchronisation, advanced exports and higher usage limits. None of these are available yet, and details and prices may change." },

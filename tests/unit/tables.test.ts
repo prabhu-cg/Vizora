@@ -100,7 +100,7 @@ describe("table settings are stored safely", () => {
 describe("exporting a table", () => {
   const manager = createExportManager(createEntitlementService());
   it("offers CSV, image, embed and JSON once there is data, and only JSON before", () => {
-    expect(manager.available(docWith(D)).map((e) => e.id)).toEqual(["png", "svg", "html-embed", "csv-table", "vizora-json"]);
+    expect(manager.available(docWith(D)).map((e) => e.id)).toEqual(["png", "svg", "html-embed", "pdf", "csv-table", "vizora-json"]);
     expect(manager.available(createVisualisation({ title: "T", type: "table" })).map((e) => e.id)).toEqual(["vizora-json"]);
   });
   it("the CSV is the table as set up: visible columns in order, filtered and sorted, every matching row", async () => {
