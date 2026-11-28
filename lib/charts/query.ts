@@ -27,6 +27,8 @@ export interface ChartData {
   kpi?: { value: number | null; label: string; previous?: number | null; change?: number; period?: string; previousPeriod?: string };
   /** Gantt: scheduled tasks, earliest first, and the groups used for colour. */
   gantt?: { tasks: { name: string; start: number; end: number; group?: string }[]; groups: string[]; min: number; max: number };
+  /** What kind of column the X axis comes from, so dates can be written as dates. */
+  xKind?: Column["type"];
   /** Suggested axis titles, used when the config does not set its own. */
   xLabel: string;
   yLabel: string;
@@ -161,7 +163,7 @@ export function runChartQuery(dataset: Pick<Dataset, "columns" | "rows">, config
   const yCols = config.y.map((k) => col(k)!).filter(Boolean);
   const serCol = col(config.series);
   const agg = config.aggregation;
-  const base = { kind: config.kind, rowsUsed: rows.length, rowsTotal: dataset.rows.length, notes };
+  const base = { kind: config.kind, rowsUsed: rows.length, rowsTotal: dataset.rows.length, notes, xKind: xCol?.type };
 
   // ── Scatter ───────────────────────────────────────────────────────────────
   if (config.kind === "scatter" || config.kind === "bubble") {

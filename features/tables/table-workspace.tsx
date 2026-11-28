@@ -8,10 +8,11 @@ import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FilterEditor } from "@/features/charts/filter-editor";
 import { datasetOf } from "@/lib/charts";
-import { FORMAT_LABEL, buildTableView, fraction, moveColumn, readTableConfig, toggleColumn, withTable, type TableConfig, type TableFormat } from "@/lib/tables";
+import { NUMBER_FORMATS, NUMBER_FORMAT_LABEL } from "@/lib/charts";
+import { FORMAT_LABEL, buildTableView, cellText, fraction, moveColumn, readTableConfig, toggleColumn, withTable, type TableConfig, type TableFormat } from "@/lib/tables";
 import type { UpdateOptions } from "@/features/visualisation/use-visualisation-editor";
 import { cn } from "@/lib/utils/cn";
-import type { Cell, VisualisationIR } from "@/types/visualisation";
+import type { VisualisationIR } from "@/types/visualisation";
 
 type Update = (updater: (d: VisualisationIR) => VisualisationIR, options?: UpdateOptions) => void;
 
@@ -28,7 +29,6 @@ export function useTableDocument(doc: VisualisationIR, update: Update) {
   return { config, dataset, view, change };
 }
 
-const show = (v: Cell): string => (v === null || v === "" ? "" : typeof v === "number" ? new Intl.NumberFormat("en", { maximumFractionDigits: 6 }).format(v) : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v));
 
 /** The table: sortable headers, search, paging, and colour scales or data bars where chosen. */
 export function TableCentre({ doc, update, onAddData }: { doc: VisualisationIR; update: Update; onAddData: () => void }) {
@@ -102,8 +102,8 @@ export function TableCentre({ doc, update, onAddData }: { doc: VisualisationIR; 
                     : f === "bars" ? { backgroundImage: `linear-gradient(to right, color-mix(in srgb, var(--primary) 45%, transparent) ${Math.round(frac * 100)}%, transparent ${Math.round(frac * 100)}%)` }
                     : { backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(8 + frac * 40)}%, transparent)` };
                   return (
-                    <td key={c.key} style={style} className={cn("max-w-72 truncate", pad, c.type === "number" ? "text-right tabular-nums" : "text-left")} title={show(r[c.key] ?? null)}>
-                      {show(r[c.key] ?? null)}
+                    <td key={c.key} style={style} className={cn("max-w-72 truncate", pad, c.type === "number" ? "text-right tabular-nums" : "text-left")} title={cellText(r[c.key] ?? null, c, config)}>
+                      {cellText(r[c.key] ?? null, c, config)}
                     </td>
                   );
                 })}
@@ -214,6 +214,20 @@ export function TableSettings({ doc, update }: { doc: VisualisationIR; update: U
           </div>
         </div>
       </Section>
+
+      {view.columns.some((c) => c.type === "number") && (
+        <Section title="Number formats">
+          <p className="text-xs text-muted-foreground">Show a numeric column as a percentage (0.256 is 26%), currency, or compact (1.2K). Your data is unchanged.</p>
+          {view.columns.filter((c) => c.type === "number").map((c) => (
+            <div key={c.key} className="grid gap-1.5">
+              <Label htmlFor={`${id}-nf-${c.key}`}>{c.label}</Label>
+              <Select id={`${id}-nf-${c.key}`} value={config.numberFormats[c.key]?.kind ?? "auto"} onChange={(e) => change((cur) => { const { [c.key]: _drop, ...rest } = cur.numberFormats; void _drop; return { ...cur, numberFormats: e.target.value === "auto" ? rest : { ...rest, [c.key]: { kind: e.target.value as (typeof NUMBER_FORMATS)[number], currency: cur.numberFormats[c.key]?.currency ?? "USD", decimals: cur.numberFormats[c.key]?.decimals } } }; }, `table:numfmt:${c.key}`)}>
+                {NUMBER_FORMATS.map((f) => <option key={f} value={f}>{NUMBER_FORMAT_LABEL[f]}</option>)}
+              </Select>
+            </div>
+          ))}
+        </Section>
+      )}
 
       {view.columns.some((c) => c.type === "number") && (
         <Section title="Highlight numbers">

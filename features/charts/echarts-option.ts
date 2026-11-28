@@ -1,5 +1,6 @@
 import type { ChartConfig } from "@/lib/charts";
 import type { ChartData } from "@/lib/charts/query";
+import { footerLines, formatDateKey, makeNumberFormatter } from "@/lib/charts/format";
 import { FALLBACK_CHART_THEME, colourFor, readableOn, type ChartTheme } from "./theme";
 
 export type EChartsOption = Record<string, unknown>;
@@ -23,6 +24,10 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   const xName = config.xLabel ?? data.xLabel;
   const yName = config.yLabel ?? data.yLabel;
   const textStyle = { fontFamily: "inherit", color: theme.text };
+  // How numbers and dates are written: the chosen format, or (for "Automatic") the chart's own default.
+  const fmt = makeNumberFormatter(config.format);
+  const footer = footerLines(config.note, config.source);
+  const footerPx = footer.length ? footer.length * 16 + 10 : 0;
   const heavy = data.categories.length * Math.max(1, data.series.length) > 400 || (data.points?.length ?? 0) > 400;
   const common: EChartsOption = {
     textStyle,
@@ -30,7 +35,10 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
     animation: (flags.animate ?? true) && !heavy,
     aria: { enabled: true, decal: { show: (flags.decal ?? false) && !heavy } },
     title: config.title || config.subtitle ? { text: config.title, subtext: config.subtitle, left: 0, top: 0, textStyle: { color: theme.text, fontSize: 16, fontWeight: 600, fontFamily: "inherit" }, subtextStyle: { color: theme.muted, fontFamily: "inherit" } } : undefined,
-    tooltip: { show: config.tooltips, trigger: CARTESIAN.has(kind) ? "axis" : "item", confine: true },
+    tooltip: { show: config.tooltips, trigger: CARTESIAN.has(kind) ? "axis" : "item", confine: true, ...(fmt ? { valueFormatter: (v: unknown) => (typeof v === "number" ? fmt(v) : String(v ?? "")) } : {}) },
+    ...(footer.length
+      ? { graphic: { elements: footer.map((text, i) => ({ type: "text", left: 12, bottom: 6 + (footer.length - 1 - i) * 16, silent: true, style: { text, fill: theme.muted, font: "12px DM Sans, system-ui, sans-serif" } })) } }
+      : {}),
   };
   // A few entries sit in a plain row at the bottom, all visible. Many entries would crush the
   // chart, so they move to a vertical list on the right that scrolls instead.
@@ -60,12 +68,12 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
     left: legendPos === "left" && config.legend.show ? sideWidth : 12,
     right: legendPos === "right" && config.legend.show ? sideWidth : 24,
     top: headroom + 8,
-    bottom: (legendPos === "bottom" && config.legend.show ? 14 + rows * 24 : 8) + (xName || kind === "hbar" ? 22 : 0),
+    bottom: (legendPos === "bottom" && config.legend.show ? 14 + rows * 24 : 8) + (xName || kind === "hbar" ? 22 : 0) + footerPx,
     containLabel: true,
   };
   const axisLine = { lineStyle: { color: theme.grid } };
   const split = { lineStyle: { color: theme.grid } };
-  const label = (extra: EChartsOption = {}) => ({ show: config.dataLabels, color: theme.text, ...extra });
+  const label = (extra: EChartsOption = {}) => ({ show: config.dataLabels, color: theme.text, ...(fmt ? { formatter: (p: { value: unknown }) => (typeof p.value === "number" ? fmt(p.value) : "") } : {}), ...extra });
 
   // ── Scatter ───────────────────────────────────────────────────────────────
   if ((kind === "scatter" || kind === "bubble") && data.points) {
@@ -113,7 +121,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
     return {
       ...common,
       color: colours,
-      series: [{ type: "treemap", top: headroom, left: 8, right: 8, bottom: 8, roam: false, nodeClick: false, breadcrumb: { show: false }, label: { show: true, overflow: "truncate", formatter: "{b}" }, upperLabel: { show: false }, itemStyle: { borderColor: theme.surface, borderWidth: 2, gapWidth: 2 }, data: data.tree.map((n, i) => ({ name: n.name, value: n.value, itemStyle: { color: colours[i] }, label: { color: readableOn(colours[i]!, theme) }, children: n.children?.map((c) => ({ name: c.name, value: c.value, label: { color: readableOn(colours[i]!, theme) } })) })) }],
+      series: [{ type: "treemap", top: headroom, left: 8, right: 8, bottom: 8 + footerPx, roam: false, nodeClick: false, breadcrumb: { show: false }, label: { show: true, overflow: "truncate", formatter: "{b}" }, upperLabel: { show: false }, itemStyle: { borderColor: theme.surface, borderWidth: 2, gapWidth: 2 }, data: data.tree.map((n, i) => ({ name: n.name, value: n.value, itemStyle: { color: colours[i] }, label: { color: readableOn(colours[i]!, theme) }, children: n.children?.map((c) => ({ name: c.name, value: c.value, label: { color: readableOn(colours[i]!, theme) } })) })) }],
     };
   }
 
@@ -126,7 +134,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       ...common,
       color: colours,
       legend: legendBase(items.map((d) => d.name)),
-      series: [{ name: s?.name ?? "", type: "pie", radius: kind === "donut" ? ["46%", `${70 - (rows - 1) * 3}%`] : `${68 - (rows - 1) * 3}%`, center: [config.legend.show && legendPos === "right" ? "40%" : config.legend.show && legendPos === "left" ? "60%" : "50%", config.legend.show && legendPos === "bottom" ? `${50 - rows * 3.5}%` : legendPos === "top" && config.legend.show ? `${52 + rows * 3.5}%` : "52%"], avoidLabelOverlap: true, itemStyle: { borderColor: theme.surface, borderWidth: 2 }, label: { show: config.dataLabels, color: theme.text, formatter: "{b}: {d}%" }, labelLine: { show: config.dataLabels }, data: items }],
+      series: [{ name: s?.name ?? "", type: "pie", radius: kind === "donut" ? ["46%", `${70 - (rows - 1) * 3}%`] : `${68 - (rows - 1) * 3}%`, center: [config.legend.show && legendPos === "right" ? "40%" : config.legend.show && legendPos === "left" ? "60%" : "50%", (config.legend.show && legendPos === "bottom" ? `${50 - rows * 3.5}%` : legendPos === "top" && config.legend.show ? `${52 + rows * 3.5}%` : "52%").replace(/([\d.]+)%/, (_, n) => `${Number(n) - footer.length * 3.5}%`)], avoidLabelOverlap: true, itemStyle: { borderColor: theme.surface, borderWidth: 2 }, label: { show: config.dataLabels, color: theme.text, formatter: "{b}: {d}%" }, labelLine: { show: config.dataLabels }, data: items }],
     };
   }
 
@@ -181,7 +189,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       tooltip: { show: config.tooltips, trigger: "item", confine: true },
       series: [{
         type: "sankey",
-        left: 12, right: 110, top: headroom + 8, bottom: 12,
+        left: 12, right: 110, top: headroom + 8, bottom: 12 + footerPx,
         nodeWidth: 16, nodeGap: names.length > 20 ? 6 : 12, draggable: false, layoutIterations: 32,
         emphasis: { focus: "adjacency" },
         lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.42 },
@@ -197,12 +205,12 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   if (kind === "waterfall" && data.waterfall) {
     const steps = data.waterfall.steps;
     const colourOf = (k: "increase" | "decrease" | "total") => (k === "increase" ? theme.positive : k === "decrease" ? theme.negative : theme.series[1] ?? theme.text);
-    const fmt = (v: number) => formatFigure(v);
-    const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))}`;
+    const show = (v: number) => (fmt ? fmt(v) : formatFigure(v));
+    const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${show(Math.abs(v))}`;
     return {
       ...common,
       legend: { show: false },
-      tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { data: { value: (number | string)[] } }) => { const [, , end, delta, , name] = p.data.value as [number, number, number, number, string, string]; return `${name}<br/>${steps.find((s) => s.name === name)?.kind === "total" ? "Total" : `Change ${signed(delta)}`}<br/>Running total ${fmt(end)}`; } },
+      tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { data: { value: (number | string)[] } }) => { const [, , end, delta, , name] = p.data.value as [number, number, number, number, string, string]; return `${name}<br/>${steps.find((s) => s.name === name)?.kind === "total" ? "Total" : `Change ${signed(delta)}`}<br/>Running total ${show(end)}`; } },
       grid: { ...grid, bottom: grid.bottom + 10 },
       xAxis: { type: "category", data: data.categories, name: xName, nameLocation: "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text } },
       yAxis: { type: "value", name: yName, nameLocation: "end", axisLine, splitLine: split, axisLabel: { color: theme.text } },
@@ -224,7 +232,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
           if (config.dataLabels) {
             const d = api.value(3);
             const up = steps[i]?.kind !== "decrease";
-            children.push({ type: "text", style: { text: steps[i]?.kind === "total" ? fmt(d) : signed(d), x: a[0]!, y: up ? top - 6 : top + h + 14, textAlign: "center", fill: theme.text, font: "600 12px DM Sans, system-ui, sans-serif" } });
+            children.push({ type: "text", style: { text: steps[i]?.kind === "total" ? show(d) : signed(d), x: a[0]!, y: up ? top - 6 : top + h + 14, textAlign: "center", fill: theme.text, font: "600 12px DM Sans, system-ui, sans-serif" } });
           }
           return { type: "group", children };
         },
@@ -281,11 +289,24 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   const totals = data.categories.map((_, ci) => data.series.reduce((a, s) => a + Math.max(0, s.values[ci] ?? 0), 0));
   const isLine = kind === "line" || kind === "area" || kind === "multi-line";
   const counts = kind === "histogram" || config.aggregation === "count";
-  const category = { type: "category", data: data.categories, name: xName, nameLocation: horizontal ? "end" : "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text }, ...(horizontal ? { inverse: true } : {}), ...(kind === "histogram" ? { axisTick: { alignWithLabel: true } } : {}) };
-  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: 30, axisLine, splitLine: split, axisLabel: { color: theme.text }, ...(counts ? { minInterval: 1 } : {}) };
+  // Date buckets such as "2026-03" read as "Mar 2026" unless you ask for them as they are in the data.
+  const dateLabel = data.xKind === "date" && config.dateFormat !== "iso" ? (v: string) => formatDateKey(v, config.dateFormat === "auto" ? "short" : config.dateFormat) : undefined;
+  const category = { type: "category", data: data.categories, name: xName, nameLocation: horizontal ? "end" : "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text, ...(dateLabel ? { formatter: dateLabel } : {}) }, ...(horizontal ? { inverse: true } : {}), ...(kind === "histogram" ? { axisTick: { alignWithLabel: true } } : {}) };
+  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: 30, axisLine, splitLine: split, axisLabel: { color: theme.text, ...(fmt && !counts ? { formatter: (v: number) => fmt(v) } : {}) }, ...(counts ? { minInterval: 1 } : {}) };
+  // Callouts: a labelled bubble above the chosen category, on the first series that has a value there.
+  const calloutPoints = config.callouts
+    .map((c) => ({ c, index: data.categories.indexOf(c.at) }))
+    .filter(({ c, index }) => index >= 0 && c.text.trim() && data.series[0]?.values[index] != null && !share)
+    .map(({ c, index }) => ({
+      name: c.text,
+      coord: [data.categories[index], data.series[0]!.values[index]],
+      symbolSize: 0,
+      label: { show: true, formatter: c.text, position: horizontal ? "right" : "top", distance: 10, color: theme.text, fontSize: 12, fontWeight: 600, backgroundColor: theme.surface, borderColor: theme.muted, borderWidth: 1, borderRadius: 8, padding: [4, 8] },
+    }));
   const series = data.series.map((s, i) => {
     const asLine = isLine || lineSeries.has(i);
     return {
+      ...(i === 0 && calloutPoints.length ? { markPoint: { silent: true, animation: false, data: calloutPoints } } : {}),
       name: s.name,
       type: asLine ? "line" : "bar",
       data: share ? s.values.map((v, ci) => (v === null || !totals[ci] ? null : (Math.max(0, v) / totals[ci]!) * 100)) : s.values,
@@ -328,7 +349,8 @@ export function formatFigure(v: number | null, prefix = "", suffix = ""): string
 function kpiOption(data: ChartData, config: ChartConfig, theme: ChartTheme, flags: OptionFlags): EChartsOption {
   const k = data.kpi!;
   const { width: w, height: h } = flags.size ?? { width: 320, height: 180 };
-  const value = formatFigure(k.value, config.prefix, config.suffix);
+  const custom = makeNumberFormatter(config.format);
+  const value = custom ? `${config.prefix}${k.value === null ? "–" : custom(k.value)}${config.suffix}` : formatFigure(k.value, config.prefix, config.suffix);
   const label = config.title || k.label;
   // Size the figure to fit: limited by width (about 0.6em per character) and by height.
   const fig = Math.round(Math.min(120, Math.max(24, Math.min((w * 0.86) / Math.max(2, value.length * 0.62), h * 0.42))));

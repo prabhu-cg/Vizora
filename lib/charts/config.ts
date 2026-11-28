@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DATE_FORMATS, DEFAULT_NUMBER_FORMAT, numberFormatSchema } from "./format";
 
 export const CHART_KINDS = [
   "bar", "hbar", "line", "area", "pie", "donut", "scatter",
@@ -65,6 +66,15 @@ export const chartConfigSchema = z.object({
   series: z.string().max(200).optional(),
   aggregation: z.enum(AGGREGATIONS).default("sum"),
   timeBucket: z.enum(TIME_BUCKETS).default("none"),
+  /** How numbers are written on axes, labels, tooltips and number tiles. */
+  format: numberFormatSchema.default(DEFAULT_NUMBER_FORMAT),
+  /** How date buckets are written along an axis. */
+  dateFormat: z.enum(DATE_FORMATS).default("auto"),
+  /** A note and the source of the data, shown under the chart (and in exports). */
+  note: z.string().max(300).default(""),
+  source: z.string().max(200).default(""),
+  /** Short callouts pointing at one category, such as "Launch month". */
+  callouts: z.array(z.object({ at: z.string().max(200), text: z.string().max(80) })).max(6).default([]),
   title: z.string().max(200).default(""),
   subtitle: z.string().max(300).default(""),
   xLabel: z.string().max(100).optional(),

@@ -33,6 +33,8 @@ function Harness({ initial }: { initial: VisualisationIR }) {
   );
 }
 const saved = () => readTableConfig({ table: JSON.parse(screen.getByTestId("cfg").textContent!) });
+// Two settings are named after the column ("Number formats" and "Highlight numbers"); this is the highlight one.
+const shade = () => screen.getAllByRole("combobox", { name: "v" }).find((el) => within(el).queryByRole("option", { name: "Data bars" }))!;
 const firstColumn = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1]!.textContent);
 
 describe("table is a type you can create", () => {
@@ -108,15 +110,15 @@ describe("table workspace", () => {
 
   it("shades a numeric column: data bars scale to the column, colour scale uses tokens only", async () => {
     render(<Harness initial={make("n,v\nlow,0\nmid,50\nhigh,100")} />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "v" }), "bars");
+    await userEvent.selectOptions(shade(), "bars");
     const cells = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2] as HTMLElement);
     expect(cells()[0]!.style.backgroundImage).toContain("0%");
     expect(cells()[1]!.style.backgroundImage).toContain("50%");
     expect(cells()[2]!.style.backgroundImage).toContain("100%");
     expect(cells()[2]!.style.backgroundImage).toContain("var(--primary)"); // a design token, never a literal colour
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "v" }), "scale");
+    await userEvent.selectOptions(shade(), "scale");
     expect(cells()[2]!.style.backgroundColor).toContain("var(--primary)");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "v" }), "none");
+    await userEvent.selectOptions(shade(), "none");
     expect(cells()[2]!.style.backgroundImage).toBe("");
     expect(saved().formats).toEqual({});
   });

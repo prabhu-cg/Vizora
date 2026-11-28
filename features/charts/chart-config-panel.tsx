@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  AGGREGATIONS, AGG_LABEL, CHART_KINDS, KIND_META, PALETTES, TIME_BUCKETS, switchKind,
+  AGGREGATIONS, AGG_LABEL, CHART_KINDS, CURRENCIES, DATE_FORMATS, DATE_FORMAT_LABEL, KIND_META, NUMBER_FORMATS, NUMBER_FORMAT_LABEL, PALETTES, TIME_BUCKETS, switchKind,
   type ChartConfig, type ChartKind, type Recommendation,
 } from "@/lib/charts";
 import type { ChartData } from "@/lib/charts/query";
@@ -247,12 +247,67 @@ export function ChartConfigPanel({
         )}
       </Section>
 
+      <Section title="Number and date format">
+        <Field label="Numbers" htmlFor={`${id}-nf`} hint="Used on axes, data labels, tooltips and number tiles.">
+          <Select id={`${id}-nf`} value={config.format.kind} onChange={(e) => onChange((c) => ({ ...c, format: { ...c.format, kind: e.target.value as ChartConfig["format"]["kind"] } }), "chart:format")}>
+            {NUMBER_FORMATS.map((f) => <option key={f} value={f}>{NUMBER_FORMAT_LABEL[f]}</option>)}
+          </Select>
+        </Field>
+        {config.format.kind === "currency" && (
+          <Field label="Currency" htmlFor={`${id}-cur`}>
+            <Select id={`${id}-cur`} value={config.format.currency} onChange={(e) => onChange((c) => ({ ...c, format: { ...c.format, currency: e.target.value as ChartConfig["format"]["currency"] } }), "chart:format")}>
+              {CURRENCIES.map((cur) => <option key={cur} value={cur}>{cur}</option>)}
+            </Select>
+          </Field>
+        )}
+        {config.format.kind !== "auto" && config.format.kind !== "compact" && (
+          <Field label="Decimal places" htmlFor={`${id}-dec`}>
+            <Select id={`${id}-dec`} value={config.format.decimals === undefined ? "auto" : String(config.format.decimals)} onChange={(e) => onChange((c) => ({ ...c, format: { ...c.format, decimals: e.target.value === "auto" ? undefined : Number(e.target.value) } }), "chart:format")}>
+              <option value="auto">Automatic</option>
+              {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+            </Select>
+          </Field>
+        )}
+        {data?.xKind === "date" && (
+          <Field label="Dates" htmlFor={`${id}-df`} hint="How dates read along the axis.">
+            <Select id={`${id}-df`} value={config.dateFormat} onChange={(e) => set("dateFormat", e.target.value as ChartConfig["dateFormat"], "chart:dateFormat")}>
+              {DATE_FORMATS.map((f) => <option key={f} value={f}>{DATE_FORMAT_LABEL[f]}</option>)}
+            </Select>
+          </Field>
+        )}
+      </Section>
+
+      {(["bar", "hbar", "line", "area", "multi-line", "grouped-bar", "stacked-bar", "combo"] as const).includes(kind as never) && data && data.categories.length > 0 && (
+        <Section title={`Callouts${config.callouts.length ? ` (${config.callouts.length})` : ""}`} open={config.callouts.length > 0}>
+          <p className="text-xs text-muted-foreground">Point at one {kind === "line" || kind === "area" || kind === "multi-line" ? "point" : "bar"} with a short note, such as “Launch month”. Callouts are drawn on the first series.</p>
+          <ul className="grid gap-3">
+            {config.callouts.map((c, i) => (
+              <li key={i} className="grid gap-1.5 rounded-input border border-border p-2.5">
+                <Select aria-label={`Callout ${i + 1} position`} className="h-9" value={c.at} onChange={(e) => onChange((cur) => ({ ...cur, callouts: cur.callouts.map((x, j) => (j === i ? { ...x, at: e.target.value } : x)) }))}>
+                  {!data.categories.includes(c.at) && <option value={c.at}>{c.at} (not in the data now)</option>}
+                  {data.categories.slice(0, 500).map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+                </Select>
+                <Input aria-label={`Callout ${i + 1} text`} className="h-9" value={c.text} maxLength={80} placeholder="What to say" onChange={(e) => onChange((cur) => ({ ...cur, callouts: cur.callouts.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) }), `chart:callout:${i}`)} />
+                <Button variant="ghost" size="sm" className="justify-self-start" aria-label={`Remove callout ${i + 1}`} onClick={() => onChange((cur) => ({ ...cur, callouts: cur.callouts.filter((_, j) => j !== i) }))}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+          <Button variant="outline" size="sm" disabled={config.callouts.length >= 6} onClick={() => onChange((cur) => ({ ...cur, callouts: [...cur.callouts, { at: data.categories[0]!, text: "" }] }))}>Add callout</Button>
+        </Section>
+      )}
+
       <Section title="Titles and labels">
         <Field label={kind === "kpi" ? "Label (leave empty to use the measure)" : "Chart title"} htmlFor={`${id}-title`}>
           <Input id={`${id}-title`} value={config.title} maxLength={200} onChange={(e) => set("title", e.target.value)} />
         </Field>
         <Field label="Subtitle" htmlFor={`${id}-sub`}>
           <Input id={`${id}-sub`} value={config.subtitle} maxLength={300} onChange={(e) => set("subtitle", e.target.value)} />
+        </Field>
+        <Field label="Note" htmlFor={`${id}-note`} hint="A line of context under the chart, such as what is excluded.">
+          <Input id={`${id}-note`} value={config.note} maxLength={300} onChange={(e) => set("note", e.target.value)} />
+        </Field>
+        <Field label="Source" htmlFor={`${id}-src`} hint="Where the data comes from. Shown as “Source: …”.">
+          <Input id={`${id}-src`} value={config.source} maxLength={200} onChange={(e) => set("source", e.target.value)} />
         </Field>
         {kind !== "pie" && kind !== "donut" && kind !== "treemap" && kind !== "kpi" && kind !== "funnel" && (
           <>

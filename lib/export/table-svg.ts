@@ -1,6 +1,6 @@
 import { datasetOf } from "@/lib/charts";
-import { buildTableView, fraction, readTableConfig } from "@/lib/tables";
-import type { Cell, VisualisationIR } from "@/types/visualisation";
+import { buildTableView, cellText, fraction, readTableConfig } from "@/lib/tables";
+import type { VisualisationIR } from "@/types/visualisation";
 import { EXPORT_THEME as T } from "./svg-theme";
 import type { SvgResult } from "./svg";
 
@@ -9,7 +9,6 @@ export const TABLE_IMAGE_MAX_COLUMNS = 12;
 const PAD = 24, TITLE_H = 44, HEAD_H = 36, ROW_H = 30, FOOT_H = 34;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fit = (s: string, max: number) => (s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s);
-const text = (v: Cell): string => (v === null || v === "" ? "" : typeof v === "number" ? new Intl.NumberFormat("en", { maximumFractionDigits: 4 }).format(v) : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v));
 
 /**
  * A picture of the table as configured: its visible columns (up to 12), its
@@ -24,7 +23,7 @@ export function renderTableSvg(doc: VisualisationIR): SvgResult {
   const cols = view.columns.slice(0, TABLE_IMAGE_MAX_COLUMNS);
   const rows = view.rows.slice(0, TABLE_IMAGE_MAX_ROWS);
   const widths = cols.map((c) => {
-    const longest = Math.max(c.label.length, ...rows.map((r) => text(r[c.key] ?? null).length));
+    const longest = Math.max(c.label.length, ...rows.map((r) => cellText(r[c.key] ?? null, c, config).length));
     return Math.min(220, Math.max(72, Math.min(longest, 28) * 7.2 + 28));
   });
   const width = Math.ceil(PAD * 2 + widths.reduce((a, b) => a + b, 0) + 40);
@@ -59,7 +58,7 @@ export function renderTableSvg(doc: VisualisationIR): SvgResult {
         parts.push(f === "bars" ? `<rect x="${cx + 2}" y="${y + 4}" width="${Math.max(1, (w - 4) * frac)}" height="${ROW_H - 8}" rx="3" fill="${T.amber}" fill-opacity="0.5"/>` : `<rect x="${cx}" y="${y}" width="${w}" height="${ROW_H}" fill="${T.amber}" fill-opacity="${(0.08 + frac * 0.4).toFixed(2)}"/>`);
       }
       const right = c.type === "number";
-      parts.push(`<text x="${right ? cx + w - 10 : cx + 10}" y="${y + 20}" font-size="12.5" fill="${T.body}" text-anchor="${right ? "end" : "start"}">${esc(fit(text(v), Math.floor((w - 16) / 7)))}</text>`);
+      parts.push(`<text x="${right ? cx + w - 10 : cx + 10}" y="${y + 20}" font-size="12.5" fill="${T.body}" text-anchor="${right ? "end" : "start"}">${esc(fit(cellText(v, c, config), Math.floor((w - 16) / 7)))}</text>`);
       cx += w;
     });
   });

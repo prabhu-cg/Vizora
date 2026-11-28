@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chartConfigSchema } from "@/lib/charts/config";
+import { numberFormatSchema } from "@/lib/charts/format";
 import type { VisualisationIR } from "@/types/visualisation";
 
 export const TABLE_FORMATS = ["scale", "bars"] as const;
@@ -15,6 +16,8 @@ export const tableConfigSchema = z.object({
   filters: chartConfigSchema.shape.filters,
   density: z.enum(["comfortable", "compact"]).default("comfortable"),
   pageSize: z.number().int().min(10).max(100).default(25),
+  /** How each numeric column is written: percent, currency, compact and so on. Columns not listed show as they are. */
+  numberFormats: z.record(z.string().max(200), numberFormatSchema).default({}),
   /** Numeric columns drawn with a colour scale or data bars. */
   formats: z.record(z.string().max(200), z.enum(TABLE_FORMATS)).default({}),
 });

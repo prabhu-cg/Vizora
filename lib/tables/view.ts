@@ -1,3 +1,4 @@
+import { makeNumberFormatter } from "@/lib/charts/format";
 import { applyFilters } from "@/lib/charts/query";
 import { sortKeyOf } from "@/lib/engine/interpret/dates";
 import type { Cell, Column, Dataset } from "@/types/visualisation";
@@ -69,6 +70,16 @@ export function buildTableView(dataset: Pick<Dataset, "columns" | "rows">, confi
     if (min <= max) ranges[c.key] = { min, max };
   }
   return { columns, rows, total: dataset.rows.length, ranges, notes };
+}
+
+/** Text for one cell: a number in the column's chosen format, everything else as it is. */
+export function cellText(value: Cell, col: Column, config: Pick<TableConfig, "numberFormats">): string {
+  if (value === null || value === "") return "";
+  if (typeof value === "number") {
+    const f = makeNumberFormatter(config.numberFormats[col.key]);
+    return f ? f(value) : new Intl.NumberFormat("en", { maximumFractionDigits: 6 }).format(value);
+  }
+  return typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
 }
 
 /** Where a value falls between a column's smallest and largest, 0 to 1. A column of one repeated value reads as full. */
