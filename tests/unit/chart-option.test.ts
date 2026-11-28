@@ -180,3 +180,19 @@ describe("legend", () => {
     expect(o.grid.bottom).toBeGreaterThanOrEqual(38);
   });
 });
+
+describe("the value-axis name", () => {
+  it("gets its own row above the plot, below any title, so the two never overlap", () => {
+    const plain = opt({ kind: "bar", ...BASE, yLabel: "Units sold" });
+    const titled = opt({ kind: "bar", ...BASE, yLabel: "Units sold", title: "Sales" });
+    const unnamed = opt({ kind: "bar", ...BASE, yLabel: "" });
+    // A chart title takes 44px; the axis name needs a further row, and sits close to the axis rather than 30px above it.
+    expect(titled.grid.top).toBeGreaterThanOrEqual(44 + 8 + 18);
+    expect(plain.grid.top).toBeGreaterThanOrEqual(unnamed.grid.top + 18);
+    expect(plain.yAxis.nameGap).toBeLessThanOrEqual(10);
+  });
+
+  it("keeps the wide gap for a horizontal bar chart, where the name sits in the middle", () => {
+    expect(opt({ kind: "hbar", ...BASE }).xAxis.nameGap).toBe(30);
+  });
+});

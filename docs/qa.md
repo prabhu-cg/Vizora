@@ -26,7 +26,8 @@ The Chrome extension for browser automation never connected during development, 
 6. Phone-width window: navigate, open a visualisation, inspect, make a small edit.
 7. Console: no errors and no CSP violations through the above.
 8. Version history: edit a visualisation, open History, choose Keep a version now, change it, restore the kept version, confirm Undo brings back what you left, refresh and confirm the history is still there. (Automatic versions need five minutes between saves.) Upgrading from an older build must keep existing projects (the database moves from version 1 to 2).
-9. Backup reminder: it appears only with work saved and no full backup in 30 days (set `vizora-last-full-backup` in the browser's local storage to an old date to see it); Download clears it, Remind me in a week hides it.
+9. Examples: on a fresh profile choose Try an example, add each one, open every visualisation in it, edit one, then delete the example project; confirm adding the same example twice gives two projects.
+10. Backup reminder: it appears only with work saved and no full backup in 30 days (set `vizora-last-full-backup` in the browser's local storage to an old date to see it); Download clears it, Remind me in a week hides it.
 
 ## Known limits
 - Version history stays in this browser and is not part of backups. No cloud backup, sync, accounts, AI, live or hosted embeds, drag-to-reorder in lists, `.xls` import, or PDF for single charts and diagrams.

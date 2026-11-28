@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Plus, SearchX } from "lucide-react";
+import { FolderPlus, LayoutTemplate, Plus, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportBackupButton } from "@/components/library/import-backup";
 import { SearchBox, SortSelect } from "@/components/library/library-controls";
@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { useFeature } from "@/features/entitlements/client";
 import { useAllVisualisations, useProjects } from "@/features/projects/hooks";
+import { ExampleDrawer } from "@/features/samples/example-drawer";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useRequiredStorage } from "@/hooks/use-storage";
 import { downloadProjectBackup } from "@/lib/library/backup-actions";
@@ -34,6 +35,7 @@ export function DashboardView() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = usePersistentState<ProjectSort>("vizora-project-sort", "modified", isSort);
   const [creating, setCreating] = useState(false);
+  const [examples, setExamples] = useState(false);
   const [editing, setEditing] = useState<ProjectWithStats>();
   const [deleting, setDeleting] = useState<ProjectWithStats>();
 
@@ -67,6 +69,12 @@ export function DashboardView() {
     </Button>
   );
 
+  const tryExample = canManage && (
+    <Button variant="outline" onClick={() => setExamples(true)}>
+      <LayoutTemplate aria-hidden="true" /> Try an example
+    </Button>
+  );
+
   const body = () => {
     if (projects.status === "loading") return <LoadingState label="Loading projects" rows={2} />;
     if (projects.status === "error") return <ErrorState title="Could not open your projects" message={projects.error.message} onRetry={projects.reload} />;
@@ -78,10 +86,11 @@ export function DashboardView() {
         <EmptyState
           icon={FolderPlus}
           title="Create your first project"
-          description="Projects keep related visualisations together. Bring in data or sketch a diagram to get started, or restore a backup."
+          description="Projects keep related visualisations together. Bring in data or sketch a diagram to get started, look at an example first, or restore a backup."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               {newProject}
+              {tryExample}
               <ImportBackupButton>Import backup…</ImportBackupButton>
             </div>
           }
@@ -154,6 +163,7 @@ export function DashboardView() {
         actions={
           <>
             <ImportBackupButton />
+            {tryExample}
             {newProject}
           </>
         }
@@ -166,6 +176,7 @@ export function DashboardView() {
       )}
       {body()}
 
+      <ExampleDrawer open={examples} onOpenChange={setExamples} />
       <CreateProject open={creating} onOpenChange={setCreating} />
       <EditProject project={editing} onClose={() => setEditing(undefined)} />
       <DeleteProject project={deleting} onClose={() => setDeleting(undefined)} onExport={actions.onExport} />

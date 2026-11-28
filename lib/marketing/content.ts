@@ -209,6 +209,7 @@ export const WORKSPACE_FEATURES: Capability[] = [
     status: "available",
     summary: "Keep related visualisations together, find them again, and look after your data.",
     today: [
+      "Start with an example: two ready-made projects of made-up content, a product launch shown as a flowchart, timeline, org chart, mind map and sequence diagram, and a sales review with charts, a table and a dashboard. They are ordinary projects you can edit, export or delete",
       "A dashboard of recent projects and recent visualisations, with search across both and sorting",
       "Projects hold many visualisations: rename, duplicate, reorder, move between projects and delete with confirmation",
       "Panels collapse and the canvas goes full screen, with keyboard shortcuts for both",

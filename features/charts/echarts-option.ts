@@ -67,7 +67,8 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   const grid = {
     left: legendPos === "left" && config.legend.show ? sideWidth : 12,
     right: legendPos === "right" && config.legend.show ? sideWidth : 24,
-    top: headroom + 8,
+    // The value-axis name sits in its own row above the plot, so it never lands on the title or off the top.
+    top: headroom + 8 + (yName && kind !== "hbar" ? 18 : 0),
     bottom: (legendPos === "bottom" && config.legend.show ? 14 + rows * 24 : 8) + (xName || kind === "hbar" ? 22 : 0) + footerPx,
     containLabel: true,
   };
@@ -87,7 +88,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       legend: legendBase(groups.length > 1 || groups[0] ? names : []),
       grid,
       xAxis: { type: "value", name: xName, nameLocation: "middle", nameGap: 28, scale: true, axisLine, splitLine: split },
-      yAxis: { type: "value", name: yName, nameLocation: "end", scale: true, axisLine, splitLine: split },
+      yAxis: { type: "value", name: yName, nameLocation: "end", nameGap: 8, scale: true, axisLine, splitLine: split },
       ...(kind === "bubble" ? { tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { value: number[]; seriesName: string }) => `${p.seriesName && names.length > 1 ? `${p.seriesName}<br/>` : ""}${data.xLabel}: ${p.value[0]}<br/>${data.yLabel}: ${p.value[1]}<br/>${data.sizeLabel ?? "Size"}: ${p.value[2]}` } } : {}),
       series: groups.map((g, i) => ({
         name: names[i],
@@ -213,7 +214,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       tooltip: { show: config.tooltips, trigger: "item", confine: true, formatter: (p: { data: { value: (number | string)[] } }) => { const [, , end, delta, , name] = p.data.value as [number, number, number, number, string, string]; return `${name}<br/>${steps.find((s) => s.name === name)?.kind === "total" ? "Total" : `Change ${signed(delta)}`}<br/>Running total ${show(end)}`; } },
       grid: { ...grid, bottom: grid.bottom + 10 },
       xAxis: { type: "category", data: data.categories, name: xName, nameLocation: "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text } },
-      yAxis: { type: "value", name: yName, nameLocation: "end", axisLine, splitLine: split, axisLabel: { color: theme.text } },
+      yAxis: { type: "value", name: yName, nameLocation: "end", nameGap: 8, axisLine, splitLine: split, axisLabel: { color: theme.text } },
       series: [{
         type: "custom",
         encode: { x: 0, y: [1, 2] },
@@ -268,7 +269,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
       legend: { show: false },
       grid: { ...grid, bottom: (xName ? 28 : 8) + 14 },
       xAxis: { type: "category", data: data.categories, name: xName, nameLocation: "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text } },
-      yAxis: { type: "value", name: yName, nameLocation: "end", scale: true, axisLine, splitLine: split, axisLabel: { color: theme.text } },
+      yAxis: { type: "value", name: yName, nameLocation: "end", nameGap: 8, scale: true, axisLine, splitLine: split, axisLabel: { color: theme.text } },
       series: [
         { name: yName, type: "boxplot", data: data.box.stats, itemStyle: { color: accent, borderColor: theme.text, borderWidth: 1.5 }, tooltip: { confine: true } },
         { name: "Outliers", type: "scatter", data: data.box.outliers, symbolSize: 5, itemStyle: { color: theme.muted, opacity: 0.7 }, tooltip: { show: false }, silent: true },
@@ -292,7 +293,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   // Date buckets such as "2026-03" read as "Mar 2026" unless you ask for them as they are in the data.
   const dateLabel = data.xKind === "date" && config.dateFormat !== "iso" ? (v: string) => formatDateKey(v, config.dateFormat === "auto" ? "short" : config.dateFormat) : undefined;
   const category = { type: "category", data: data.categories, name: xName, nameLocation: horizontal ? "end" : "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text, ...(dateLabel ? { formatter: dateLabel } : {}) }, ...(horizontal ? { inverse: true } : {}), ...(kind === "histogram" ? { axisTick: { alignWithLabel: true } } : {}) };
-  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: 30, axisLine, splitLine: split, axisLabel: { color: theme.text, ...(fmt && !counts ? { formatter: (v: number) => fmt(v) } : {}) }, ...(counts ? { minInterval: 1 } : {}) };
+  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: horizontal ? 30 : 8, axisLine, splitLine: split, axisLabel: { color: theme.text, ...(fmt && !counts ? { formatter: (v: number) => fmt(v) } : {}) }, ...(counts ? { minInterval: 1 } : {}) };
   // Callouts: a labelled bubble above the chosen category, on the first series that has a value there.
   const calloutPoints = config.callouts
     .map((c) => ({ c, index: data.categories.indexOf(c.at) }))
