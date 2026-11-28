@@ -134,7 +134,7 @@ export function ChartConfigPanel({
             </Select>
           </Field>
         )}
-        <Field label={kind === "scatter" || kind === "bubble" ? "X axis (numeric)" : kind === "waterfall" ? "Steps" : kind === "histogram" ? "Column to count (numeric)" : kind === "pie" || kind === "donut" || kind === "treemap" ? "Categories" : kind === "funnel" ? "Stages" : kind === "boxplot" ? "Group by (optional)" : kind === "kpi" ? "Compare by date (optional)" : kind === "gantt" ? "Task name" : "X axis (categories)"} htmlFor={`${id}-x`}>
+        <Field label={kind === "scatter" || kind === "bubble" ? "X axis (numeric)" : kind === "waterfall" ? "Steps" : kind === "sankey" ? "From (where flows start)" : kind === "histogram" ? "Column to count (numeric)" : kind === "pie" || kind === "donut" || kind === "treemap" ? "Categories" : kind === "funnel" ? "Stages" : kind === "boxplot" ? "Group by (optional)" : kind === "kpi" ? "Compare by date (optional)" : kind === "gantt" ? "Task name" : "X axis (categories)"} htmlFor={`${id}-x`}>
           <Select id={`${id}-x`} value={config.x ?? ""} onChange={(e) => set("x", e.target.value || undefined, "chart:x")}>
             <option value="">{kind === "kpi" ? "None: show the overall figure" : "Choose a column"}</option>
             {(numericX ? numeric : kind === "kpi" ? cols.filter((c) => c.type === "date") : cols).map((c) => <option key={c.key} value={c.key}>{c.label} ({c.type})</option>)}
@@ -174,7 +174,7 @@ export function ChartConfigPanel({
             {numeric.length === 0 && <p className="text-xs text-muted-foreground">This dataset has no numeric columns. Use Count, or change a column&apos;s type when importing.</p>}
             {numeric.map((c) => {
               const on = config.y.includes(c.key);
-              const single = kind === "scatter" || kind === "pie" || kind === "donut" || kind === "treemap" || kind === "heatmap" || kind === "funnel" || kind === "boxplot" || kind === "kpi" || kind === "waterfall";
+              const single = kind === "scatter" || kind === "pie" || kind === "donut" || kind === "treemap" || kind === "heatmap" || kind === "funnel" || kind === "boxplot" || kind === "kpi" || kind === "waterfall" || kind === "sankey";
               return (
                 <Check key={c.key} id={`${id}-y-${c.key}`} checked={on} onChange={(v) => onChange((cur) => ({ ...cur, y: single ? (v ? [c.key] : []) : v ? [...cur.y, c.key] : cur.y.filter((k) => k !== c.key) }), "chart:y")}>
                   {c.label}
@@ -201,7 +201,7 @@ export function ChartConfigPanel({
         )}
 
         {kind !== "histogram" && kind !== "pie" && kind !== "donut" && kind !== "funnel" && kind !== "boxplot" && kind !== "kpi" && kind !== "waterfall" && (
-          <Field label={kind === "heatmap" ? "Second axis (categories)" : kind === "gantt" || kind === "bubble" ? "Colour by (optional)" : "Series (split by)"} htmlFor={`${id}-s`} hint={kind === "heatmap" ? "Becomes the vertical axis." : kind === "bubble" ? "Bubbles in the same group share a colour." : kind === "gantt" ? "Tasks in the same group share a colour, such as a team or phase." : "Optional. Splits the measure into one series per value."}>
+          <Field label={kind === "heatmap" ? "Second axis (categories)" : kind === "gantt" || kind === "bubble" ? "Colour by (optional)" : kind === "sankey" ? "To (where flows end)" : "Series (split by)"} htmlFor={`${id}-s`} hint={kind === "heatmap" ? "Becomes the vertical axis." : kind === "sankey" ? "Each row is a flow from the From column to this one. A stage can appear in both." : kind === "bubble" ? "Bubbles in the same group share a colour." : kind === "gantt" ? "Tasks in the same group share a colour, such as a team or phase." : "Optional. Splits the measure into one series per value."}>
             <Select id={`${id}-s`} value={config.series ?? ""} onChange={(e) => set("series", e.target.value || undefined, "chart:series")}>
               <option value="">None</option>
               {cols.filter((c) => c.type !== "number" && c.key !== config.x).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -216,13 +216,14 @@ export function ChartConfigPanel({
             </Select>
           </Field>
         )}
-        {xCol?.type === "date" && kind !== "scatter" && kind !== "histogram" && kind !== "gantt" && kind !== "bubble" && (
+        {xCol?.type === "date" && kind !== "scatter" && kind !== "histogram" && kind !== "gantt" && kind !== "bubble" && kind !== "sankey" && (
           <Field label={kind === "kpi" ? "Period to compare" : "Group dates by"} htmlFor={`${id}-t`}>
             <Select id={`${id}-t`} value={config.timeBucket} onChange={(e) => set("timeBucket", e.target.value as ChartConfig["timeBucket"], "chart:bucket")}>
               {TIME_BUCKETS.map((b) => <option key={b} value={b}>{b === "none" ? "Exact date" : b[0]!.toUpperCase() + b.slice(1)}</option>)}
             </Select>
           </Field>
         )}
+        {kind === "sankey" && <p className="text-xs text-muted-foreground">Flow size is the numeric column (or a count of rows). Flows only run one way, so any that loop back to an earlier stage are left out.</p>}
         {kind === "waterfall" && (
           <>
             <Check id={`${id}-total`} checked={config.showTotal} onChange={(v) => set("showTotal", v)}>Add a final bar with the total</Check>
@@ -301,7 +302,7 @@ export function ChartConfigPanel({
         )}
       </Section>
 
-      {kind !== "scatter" && kind !== "histogram" && kind !== "heatmap" && kind !== "kpi" && kind !== "gantt" && kind !== "waterfall" && kind !== "bubble" && (
+      {kind !== "scatter" && kind !== "histogram" && kind !== "heatmap" && kind !== "kpi" && kind !== "gantt" && kind !== "waterfall" && kind !== "bubble" && kind !== "sankey" && (
         <Section title="Sorting and limits">
           <Field label="Sort by" htmlFor={`${id}-sb`}>
             <Select id={`${id}-sb`} value={config.sort.by} onChange={(e) => onChange((c) => ({ ...c, sort: { ...c.sort, by: e.target.value as ChartConfig["sort"]["by"] } }), "chart:sortBy")}>

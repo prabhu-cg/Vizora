@@ -3,7 +3,7 @@ import { z } from "zod";
 export const CHART_KINDS = [
   "bar", "hbar", "line", "area", "pie", "donut", "scatter",
   "stacked-bar", "grouped-bar", "multi-line", "heatmap", "histogram", "treemap",
-  "stacked-100", "combo", "boxplot", "funnel", "kpi", "gantt", "waterfall", "bubble",
+  "stacked-100", "combo", "boxplot", "funnel", "kpi", "gantt", "waterfall", "bubble", "sankey",
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 
@@ -33,6 +33,7 @@ export const KIND_META: Record<ChartKind, KindMeta> = {
   boxplot: { label: "Box plot", group: "advanced", hint: "The spread of one numeric column: median, quartiles and outliers, per group." },
   funnel: { label: "Funnel", group: "advanced", hint: "Stages that shrink, such as sign-up to purchase." },
   kpi: { label: "Number tile", group: "basic", hint: "One headline figure, optionally compared with the previous period." },
+  sankey: { label: "Sankey (flows)", group: "advanced", hint: "How a quantity flows from one stage or group to another." },
   waterfall: { label: "Waterfall", group: "advanced", hint: "How a start value becomes an end value through gains and losses." },
   bubble: { label: "Bubble", group: "advanced", hint: "Two numeric columns as position, a third as size." },
   gantt: { label: "Gantt (schedule)", group: "advanced", hint: "Tasks as bars from a start date to an end date." },

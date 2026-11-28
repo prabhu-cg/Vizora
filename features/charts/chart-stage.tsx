@@ -43,8 +43,8 @@ export function ChartStage({ dataset, config, label, onAddData, onViewData }: { 
   return (
     <div className="flex h-full min-h-96 flex-col">
       {/* The chart is centred in a bounded frame: it uses the room but never balloons on a big screen. */}
-      <div className="grid min-h-0 flex-1 place-items-center p-3 sm:p-5">
-        <div className="h-full max-h-[52rem] w-full max-w-[80rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center p-3 sm:p-5">
+        <div className="h-full max-h-[52rem] w-full min-w-0 max-w-[80rem]">
           <ChartView data={result.data} config={config} label={`${config.kind} chart: ${config.title || label}`} />
         </div>
       </div>

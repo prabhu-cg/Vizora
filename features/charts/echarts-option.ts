@@ -170,6 +170,29 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
     };
   }
 
+  // ── Sankey ────────────────────────────────────────────────────────────────
+  if (kind === "sankey" && data.sankey) {
+    const names = data.sankey.nodes.map((n) => n.name);
+    const colours = colourFor(names, config, theme);
+    return {
+      ...common,
+      color: colours,
+      legend: { show: false },
+      tooltip: { show: config.tooltips, trigger: "item", confine: true },
+      series: [{
+        type: "sankey",
+        left: 12, right: 110, top: headroom + 8, bottom: 12,
+        nodeWidth: 16, nodeGap: names.length > 20 ? 6 : 12, draggable: false, layoutIterations: 32,
+        emphasis: { focus: "adjacency" },
+        lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.42 },
+        // A halo in the background colour keeps a label readable where it crosses a flow.
+        label: { color: theme.text, fontSize: 12, fontFamily: "inherit", overflow: "truncate", width: 96, textBorderColor: theme.surface, textBorderWidth: 3 },
+        data: names.map((name, i) => ({ name, itemStyle: { color: colours[i], borderColor: theme.surface, borderWidth: 1 } })),
+        links: data.sankey.links,
+      }],
+    };
+  }
+
   // ── Waterfall ─────────────────────────────────────────────────────────────
   if (kind === "waterfall" && data.waterfall) {
     const steps = data.waterfall.steps;

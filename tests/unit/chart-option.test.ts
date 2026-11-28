@@ -26,7 +26,7 @@ const FIXTURES: Record<string, Partial<ChartConfig>> = {
   "stacked-100": { kind: "stacked-100", ...BASE, series: "channel" }, combo: { kind: "combo", x: "region", y: ["units", "price"] },
   boxplot: { kind: "boxplot", x: "region", y: ["units"] }, funnel: { kind: "funnel", ...BASE },
   kpi: { kind: "kpi", y: ["units"] }, gantt: { kind: "gantt", x: "region", y: ["when", "when"] },
-  waterfall: { kind: "waterfall", ...BASE }, bubble: { kind: "bubble", x: "units", y: ["price", "units"] },
+  sankey: { kind: "sankey", x: "region", series: "channel", y: ["units"] }, waterfall: { kind: "waterfall", ...BASE }, bubble: { kind: "bubble", x: "units", y: ["price", "units"] },
 };
 
 describe("chart option builder", () => {

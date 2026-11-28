@@ -16,6 +16,8 @@ export interface ChartData {
   /** Bubble: what the size column is called. */
   sizeLabel?: string;
   /** Waterfall: each step from where the running total was to where it ends up. */
+  /** Sankey: the stages and the flows between them. Flows only run one way, so none loops back. */
+  sankey?: { nodes: { name: string }[]; links: { source: string; target: string; value: number }[] };
   waterfall?: { steps: { name: string; delta: number; start: number; end: number; kind: "increase" | "decrease" | "total" }[] };
   matrix?: { xs: string[]; ys: string[]; cells: [number, number, number][]; min: number; max: number };
   tree?: TreeNode[];
@@ -49,7 +51,7 @@ const MAX_POINTS = 5000;
 /** The most categories each chart kind draws when no limit is set; beyond it the largest are kept, with a note. */
 export const CATEGORY_CAP: Record<ChartConfig["kind"], number> = {
   pie: 30, donut: 30, bar: 150, hbar: 60, "stacked-bar": 100, "grouped-bar": 100, line: 5000, area: 5000, "multi-line": 5000, treemap: 300, heatmap: 50, scatter: 5000, histogram: 5000,
-  "stacked-100": 100, combo: 100, boxplot: 30, funnel: 12, kpi: 1, gantt: 60, waterfall: 40, bubble: 500,
+  "stacked-100": 100, combo: 100, boxplot: 30, funnel: 12, kpi: 1, gantt: 60, waterfall: 40, bubble: 500, sankey: 120,
 };
 const MAX_HEATMAP = 50;
 
@@ -231,6 +233,59 @@ export function runChartQuery(dataset: Pick<Dataset, "columns" | "rows">, config
     if (!out.length) return fail("There are no values to show for this combination.");
     const values = out.map((c) => c[2]);
     return { ok: true, data: { ...base, categories: xs, series: [], matrix: { xs, ys, cells: out, min: Math.min(...values), max: Math.max(...values) }, xLabel: xCol.label, yLabel: serCol.label } };
+  }
+
+  // ── Sankey ────────────────────────────────────────────────────────────────
+  if (config.kind === "sankey") {
+    const yc = yCols[0];
+    if (!xCol) return fail("Choose the column the flows start from.");
+    if (!serCol) return fail("Choose the column the flows go to, under To.");
+    if (xCol.key === serCol.key) return fail("From and To are the same column. Choose two different columns.");
+    if (agg !== "count" && (!yc || yc.type !== "number")) return fail("A Sankey needs a numeric column for the size of each flow, or set the aggregation to Count.");
+    const pairs = new Map<string, { source: string; target: string; acc: Acc }>();
+    let blank = 0;
+    for (const r of rows) {
+      const a = r[xCol.key] ?? null, b = r[serCol.key] ?? null;
+      if (a === null || a === "" || b === null || b === "") { blank++; continue; }
+      const source = String(a), target = String(b), key = `${source}\u0000${target}`;
+      (pairs.get(key) ?? pairs.set(key, { source, target, acc: new Acc() }).get(key)!).acc.add(yc ? num(r[yc.key] ?? null) : null);
+    }
+    if (blank) notes.push(`${blank} row${blank === 1 ? " is" : "s are"} missing a From or To and ${blank === 1 ? "is" : "are"} not drawn.`);
+    let flows = [...pairs.values()].map((p) => ({ source: p.source, target: p.target, value: p.acc.result(agg) ?? 0 }));
+    const before = flows.length;
+    flows = flows.filter((f) => f.value > 0 && f.source !== f.target);
+    if (flows.length < before) notes.push(`${before - flows.length} flow${before - flows.length === 1 ? " is" : "s are"} zero, negative or from a stage to itself and ${before - flows.length === 1 ? "is" : "are"} not drawn.`);
+    // Biggest flows first, so when something has to go it is the smallest.
+    flows.sort((a, b) => b.value - a.value || a.source.localeCompare(b.source) || a.target.localeCompare(b.target));
+    const out = new Map<string, string[]>();
+    const reaches = (from: string, to: string): boolean => {
+      const seen = new Set<string>([from]);
+      const stack = [from];
+      while (stack.length) {
+        const n = stack.pop()!;
+        if (n === to) return true;
+        for (const m of out.get(n) ?? []) if (!seen.has(m)) { seen.add(m); stack.push(m); }
+      }
+      return false;
+    };
+    const kept: typeof flows = [];
+    let loops = 0;
+    for (const f of flows) {
+      if (reaches(f.target, f.source)) { loops++; continue; } // adding it would make a loop
+      (out.get(f.source) ?? out.set(f.source, []).get(f.source)!).push(f.target);
+      kept.push(f);
+    }
+    if (loops) notes.push(`${loops} flow${loops === 1 ? " goes" : "s go"} back to an earlier stage and ${loops === 1 ? "is" : "are"} not drawn, because a Sankey flows one way. The smallest flows are dropped first.`);
+    let links = kept;
+    const cap = config.limit ?? CATEGORY_CAP.sankey;
+    if (links.length > cap) {
+      notes.push(`Showing the largest ${cap} of ${links.length.toLocaleString()} flows to keep the chart readable.${config.limit ? "" : " Use a filter to narrow it."}`);
+      links = links.slice(0, cap);
+    }
+    if (!links.length) return fail("There are no flows to draw. Each row needs a From, a To and a positive size.");
+    const names: string[] = [];
+    for (const l of links) for (const n of [l.source, l.target]) if (!names.includes(n)) names.push(n);
+    return { ok: true, data: { ...base, categories: [], series: [], sankey: { nodes: names.map((name) => ({ name })), links }, xLabel: xCol.label, yLabel: measureLabel(config, yc) } };
   }
 
   // ── Waterfall ─────────────────────────────────────────────────────────────
@@ -480,6 +535,7 @@ export function chartTable(d: ChartData): { headers: string[]; rows: (string | n
     const sized = d.points.some((p) => p.size !== undefined), grouped = d.points.some((p) => p.series);
     return { headers: [d.xLabel, d.yLabel, ...(sized ? [d.sizeLabel ?? "Size"] : []), ...(grouped ? ["Series"] : [])], rows: d.points.map((p) => [p.x, p.y, ...(sized ? [p.size ?? null] : []), ...(grouped ? [p.series ?? ""] : [])]) };
   }
+  if (d.sankey) return { headers: [d.xLabel, "To", d.yLabel], rows: d.sankey.links.map((l) => [l.source, l.target, l.value]) };
   if (d.waterfall) return { headers: [d.xLabel, "Change", "Running total"], rows: d.waterfall.steps.map((t) => [t.name, t.kind === "total" ? null : t.delta, t.end]) };
   if (d.kpi) return { headers: ["Measure", "Value", ...(d.kpi.period ? ["Period", "Previous value", "Change (%)"] : [])], rows: [[d.kpi.label, d.kpi.value, ...(d.kpi.period ? [d.kpi.period, d.kpi.previous ?? null, d.kpi.change === undefined ? null : Math.round(d.kpi.change * 1000) / 10] : [])]] };
   if (d.gantt) return { headers: ["Task", "Start", "End", "Days", ...(d.gantt.groups.length ? ["Group"] : [])], rows: d.gantt.tasks.map((t) => [t.name, new Date(t.start).toISOString().slice(0, 10), new Date(t.end).toISOString().slice(0, 10), Math.round((t.end - t.start) / 864e5), ...(d.gantt!.groups.length ? [t.group ?? ""] : [])]) };

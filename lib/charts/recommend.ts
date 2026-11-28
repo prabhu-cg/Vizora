@@ -71,7 +71,7 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
     if (!alternatives.some((a) => a.kind === kind)) alternatives.push({ kind, config, reason });
   };
   // The attached config must always draw the chart the recommendation names.
-  const result = (primary: Suggestion): Recommendation => ({ ...primary, config: withKind(primary.config, primary.kind), alternatives: alternatives.filter((a) => a.kind !== primary.kind).slice(0, 9) });
+  const result = (primary: Suggestion): Recommendation => ({ ...primary, config: withKind(primary.config, primary.kind), alternatives: alternatives.filter((a) => a.kind !== primary.kind).slice(0, 10) });
 
   // ── The user has already chosen columns: respect them. ────────────────────
   const sx = selection.x ? byKey.get(selection.x) : undefined;
@@ -114,6 +114,16 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
     const cfg = chartConfigSchema.parse({ ...base, x: nameCol.key, y: [startCol.key, endCol.key], series: grouping?.key });
     add("hbar", chartConfigSchema.parse({ ...base, x: nameCol.key, y: [], aggregation: "count" }), "Horizontal bars count the rows for each name.");
     return result({ kind: "gantt", config: withKind(cfg, "gantt"), reason: `${q(startCol)} and ${q(endCol)} are dates, so each ${q(nameCol)} can be drawn as a bar from its start to its end: a Gantt chart shows the schedule${grouping ? `, coloured by ${q(grouping)}` : ""}.` });
+  }
+
+  // 0b. Flows: a source column, a target column, and (usually) a size.
+  const FROM = /(^|[\s_-])(source|from|origin|start|stage|previous)($|[\s_-])/i, TO = /(^|[\s_-])(target|to|dest(?:ination)?|end|next)($|[\s_-])/i;
+  const fromCol = cols.find((c) => c.type === "string" && FROM.test(c.label) && c.distinct >= 2 && c.distinct <= 40);
+  const toCol = cols.find((c) => c.type === "string" && TO.test(c.label) && c.key !== fromCol?.key && c.distinct >= 2 && c.distinct <= 40);
+  if (fromCol && toCol && rows <= 5000) {
+    const size = measures[0];
+    const cfg = chartConfigSchema.parse({ ...base, x: fromCol.key, series: toCol.key, y: size ? [size.key] : [], aggregation: size ? "sum" : "count" });
+    return result({ kind: "sankey", config: withKind(cfg, "sankey"), reason: `${q(fromCol)} and ${q(toCol)} name where things start and end${size ? `, and ${q(size)} says how much` : ""}: a Sankey shows the flow from one to the other.` });
   }
 
   // 1. Time series
@@ -178,6 +188,7 @@ export function recommend(dataset: Dataset, selection: Selection = {}): Recommen
       add("stacked-bar", withKind({ ...cfg, series: second.key }, "stacked-bar"), `Stacked bars split ${q(m)} by ${q(second)} within each ${q(x)}.`);
       if (nonNegative(m)) add("stacked-100", withKind({ ...cfg, series: second.key }, "stacked-100"), `100% stacked bars compare the mix of ${q(second)} inside each ${q(x)}, regardless of totals.`);
       if (x.distinct <= 30 && second.distinct <= 30) add("heatmap", withKind({ ...cfg, series: second.key }, "heatmap"), `A heatmap shows ${q(m)} for every ${q(x)} and ${q(second)} combination.`);
+      if (x.distinct <= 30 && second.distinct <= 30) add("sankey", withKind({ ...cfg, series: second.key }, "sankey"), `A Sankey shows how ${q(m)} flows from each ${q(x)} to each ${q(second)}.`);
     }
     if (measures.length >= 2) add("scatter", withKind({ ...cfg, x: measures[0]!.key, y: [measures[1]!.key] }, "scatter"), `${q(measures[0]!)} against ${q(measures[1]!)} shows whether they move together.`);
 
@@ -221,6 +232,7 @@ export function switchKind(config: ChartConfig, kind: ChartKind): ChartConfig {
   const next = { ...config, kind };
   if (kind === "pie" || kind === "donut" || kind === "funnel") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined });
   if (kind === "boxplot") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined, lines: [] });
+  if (kind === "sankey") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), lines: [] });
   if (kind === "waterfall") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 1), series: undefined, lines: [] });
   if (kind === "bubble") return chartConfigSchema.parse({ ...next, y: config.y.slice(0, 2), lines: [] });
   if (kind === "kpi") return chartConfigSchema.parse({ ...next, x: undefined, y: config.y.slice(0, 1), series: undefined, lines: [] });
