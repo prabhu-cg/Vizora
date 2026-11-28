@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "build:export-runtime": "node scripts/build-export-runtime.mjs"
   },
   "dependencies": {
     "@xyflow/react": "13.0.3",

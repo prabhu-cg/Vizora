@@ -10,3 +10,4 @@ export * from "./data-exporters";
 export { svgToPdf, svgToDocumentPdf, createPdfExporter, fitOnA4 } from "./pdf";
 export { buildProjectReport, isWritable, TYPE_LABEL, type ReportProject } from "./report";
 export * from "./embed";
+export { interactiveHtml, interactiveExporter, scriptJson, INTERACTIVE_TABLE_MAX_ROWS } from "./interactive";

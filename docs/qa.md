@@ -28,7 +28,8 @@ The Chrome extension for browser automation never connected during development, 
 8. Version history: edit a visualisation, open History, choose Keep a version now, change it, restore the kept version, confirm Undo brings back what you left, refresh and confirm the history is still there. (Automatic versions need five minutes between saves.) Upgrading from an older build must keep existing projects (the database moves from version 1 to 2).
 9. Examples: on a fresh profile choose Try an example, add each one, open every visualisation in it, edit one, then delete the example project; confirm adding the same example twice gives two projects.
 10. PDF: export a diagram, a chart, a long table and a dashboard as PDF and open each in a PDF viewer and print preview; on a project page choose Report (PDF) with a few visualisations (include one with a non-Latin title) and check the cover, contents page numbers and every page.
-11. Backup reminder: it appears only with work saved and no full backup in 30 days (set `vizora-last-full-backup` in the browser's local storage to an old date to see it); Download clears it, Remind me in a week hides it.
+11. Interactive HTML: export a chart, a dashboard, a table and a diagram as an interactive page; open each by double-clicking the file, with the network off, in Safari, Firefox and Edge; hover values and legend toggles on charts, search, sort and paging on the table, zoom, drag and hover on the diagram; check it on a phone and that printing the page is sensible.
+12. Backup reminder: it appears only with work saved and no full backup in 30 days (set `vizora-last-full-backup` in the browser's local storage to an old date to see it); Download clears it, Remind me in a week hides it.
 
 ## Known limits
 - Version history stays in this browser and is not part of backups. No cloud backup, sync, accounts, AI, live or hosted embeds, drag-to-reorder in lists, `.xls` import, or selectable text inside PDF pictures.

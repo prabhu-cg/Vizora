@@ -233,9 +233,10 @@ export const WORKSPACE_FEATURES: Capability[] = [
       "CSV of the data behind a chart, or of the dataset itself",
       "Editable Vizora JSON, a lossless copy of the visualisation",
       "Copy embed code or an HTML page with the picture inline, to paste into any web page (a static snapshot that does not update)",
+      "An interactive HTML page: one file that opens in any browser, offline. Charts and dashboards keep their hover values and legend toggles, tables can be searched, sorted and paged, and diagrams can be zoomed, dragged and hovered for each item's details. It is a snapshot of your data when you made it, it makes no network requests, and a page with charts is about 1 MB because the charting code travels inside it",
       "A backup of everything, or of one project, in one file; restoring checks the file first and never overwrites existing work",
     ],
-    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "Selectable text inside charts and diagrams in a PDF (today they are images)", "Importing a single exported visualisation file"],
+    next: ["Live, interactive embeds that update (these would need you to publish a copy, so they will be opt-in)", "Selectable text inside charts and diagrams in a PDF (today they are images)", "Interactive pages that update when your data changes (today each file is a snapshot)", "Importing a single exported visualisation file"],
   },
 ];
 
@@ -335,7 +336,7 @@ export const FREE_PROMISES = [
   { title: "No AI key required", body: "Nothing in Vizora needs an AI service or API key." },
   { title: "Local-first storage", body: "Projects live in your browser on your device. Vizora has no cloud backup, and nothing is stored on our servers." },
   { title: "Useful from the start", body: "Flowcharts, mind maps, org charts, sequence diagrams, concept maps, timelines, tables, twenty-two chart types and dashboards, with undo, autosave, Excel, CSV and JSON import, projects, and backup and restore." },
-  { title: "Export your work", body: "PNG, SVG, CSV and PDF, editable JSON per visualisation, static embed code for any web page, and one-file backups." },
+  { title: "Export your work", body: "PNG, SVG, CSV and PDF, an interactive HTML page you can open offline, editable JSON per visualisation, static embed code for any web page, and one-file backups." },
 ];
 
 export interface PlanItem {

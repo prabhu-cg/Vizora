@@ -21,6 +21,7 @@ export const FEATURE_CATALOGUE = {
   "export.json": { label: "JSON export", minPlan: "FREE", released: true },
   "export.csv": { label: "CSV export", minPlan: "FREE", released: true },
   "export.pdf": { label: "PDF export", minPlan: "FREE", released: true },
+  "export.interactive": { label: "Interactive HTML export", minPlan: "FREE", released: true },
   "export.svg": { label: "SVG export", minPlan: "FREE", released: true },
   "export.png": { label: "PNG export", minPlan: "FREE", released: true },
   "engine.interpret": { label: "Text-to-visual (rule-based)", minPlan: "FREE", released: true },

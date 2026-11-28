@@ -113,6 +113,7 @@ function EditingPanel({ id }: { id: string }) {
         ]
       : [
           ["PNG, SVG and PDF", "Images and printable pages that keep your colours, shapes and labels, and a PDF report of a whole project."],
+          ["Interactive page", "One HTML file with hover, zoom, search or sort. Opens offline; a snapshot."],
           ["CSV", "The data behind a chart, or the dataset itself."],
           ["Vizora JSON", "A lossless, editable copy of one visualisation."],
           ["Full backup", "All projects in one file, restorable without overwriting."],
