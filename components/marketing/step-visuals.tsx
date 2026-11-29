@@ -1,13 +1,14 @@
 import { FileJson, FileSpreadsheet, FilePlus2 } from "lucide-react";
 import { ChartVisual, FlowchartVisual } from "./illustrations";
 
-const tile = "rounded-card border border-border bg-surface p-4";
+const tile = "flex flex-col justify-center rounded-card border border-border bg-surface p-4";
 
 /** Interface-style previews built from the app's own components. Illustrations, not captures. */
-export function StepVisual({ step }: { step: 1 | 2 | 3 }) {
+export function StepVisual({ step, className = "" }: { step: 1 | 2 | 3; className?: string }) {
+  const box = `${tile} ${className}`.trim();
   if (step === 1) {
     return (
-      <div className={tile} role="img" aria-label="Illustration: choose a CSV file, a JSON file or a blank canvas">
+      <div className={box} role="img" aria-label="Illustration: choose a CSV file, a JSON file or a blank canvas">
         <ul className="grid gap-2" aria-hidden="true">
           {[
             { icon: FileSpreadsheet, label: "sales-2026.csv", note: "12 rows · 3 columns" },
@@ -28,7 +29,7 @@ export function StepVisual({ step }: { step: 1 | 2 | 3 }) {
   }
   if (step === 2) {
     return (
-      <div className={tile} role="img" aria-label="Illustration: choose between a diagram and a chart">
+      <div className={box} role="img" aria-label="Illustration: choose between a diagram and a chart">
         <div className="grid grid-cols-2 gap-3" aria-hidden="true">
           <div className="rounded-card border border-primary bg-accent p-2">
             <FlowchartVisual className="h-auto w-full" />
@@ -43,7 +44,7 @@ export function StepVisual({ step }: { step: 1 | 2 | 3 }) {
     );
   }
   return (
-    <div className={tile} role="img" aria-label="Illustration: a saved visualisation with an export menu">
+    <div className={box} role="img" aria-label="Illustration: a saved visualisation with an export menu">
       <div className="grid gap-3" aria-hidden="true">
         <div className="flex items-center justify-between rounded-input border border-border bg-card px-3 py-2">
           <span className="text-sm font-semibold text-foreground">Quarterly review</span>

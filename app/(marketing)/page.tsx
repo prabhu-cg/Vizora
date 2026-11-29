@@ -98,8 +98,8 @@ export default function HomePage() {
         <SectionHeading id="how" title="How Vizora works" lead="Three steps from information to something you can see." />
         <ol className="grid gap-8 md:grid-cols-3">
           {STEPS.map((s, i) => (
-            <li key={s.title}>
-              <StepVisual step={(i + 1) as 1 | 2 | 3} />
+            <li key={s.title} className="flex flex-col">
+              <StepVisual step={(i + 1) as 1 | 2 | 3} className="flex-1" />
               <p className="mt-5 flex items-center gap-3">
                 <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                   {i + 1}
