@@ -58,7 +58,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
     textStyle: { color: theme.text },
     pageIconColor: theme.text,
     pageTextStyle: { color: theme.muted },
-    ...(legendPos === "top" ? { top: config.title || config.subtitle ? 36 : 0, left: "center" } : legendPos === "bottom" ? { bottom: 0, left: "center" } : legendPos === "left" ? { left: 0, top: 8, bottom: 8, width: legendWidth, orient: "vertical" } : { right: 0, top: 8, bottom: 8, width: legendWidth, orient: "vertical" }),
+    ...(legendPos === "top" ? { top: config.title || config.subtitle ? 36 : 0, left: "center" } : legendPos === "bottom" ? { bottom: footerPx, left: "center" } : legendPos === "left" ? { left: 0, top: 8, bottom: 8, width: legendWidth, orient: "vertical" } : { right: 0, top: 8, bottom: 8, width: legendWidth, orient: "vertical" }),
   });
   const rows = config.legend.show ? legendRows(legendNames) : 0;
   const legendWidth = many ? 150 : 96;
@@ -293,7 +293,7 @@ export function buildEChartsOption(data: ChartData, config: ChartConfig, theme: 
   // Date buckets such as "2026-03" read as "Mar 2026" unless you ask for them as they are in the data.
   const dateLabel = data.xKind === "date" && config.dateFormat !== "iso" ? (v: string) => formatDateKey(v, config.dateFormat === "auto" ? "short" : config.dateFormat) : undefined;
   const category = { type: "category", data: data.categories, name: xName, nameLocation: horizontal ? "end" : "middle", nameGap: 28, axisLine, axisLabel: { hideOverlap: true, color: theme.text, ...(dateLabel ? { formatter: dateLabel } : {}) }, ...(horizontal ? { inverse: true } : {}), ...(kind === "histogram" ? { axisTick: { alignWithLabel: true } } : {}) };
-  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: horizontal ? 30 : 8, axisLine, splitLine: split, axisLabel: { color: theme.text, ...(fmt && !counts ? { formatter: (v: number) => fmt(v) } : {}) }, ...(counts ? { minInterval: 1 } : {}) };
+  const value = { type: "value", name: yName, nameLocation: horizontal ? "middle" : "end", nameGap: horizontal ? 30 : 8, axisLine, splitLine: split, axisLabel: { color: theme.text, hideOverlap: true, ...(fmt && !counts ? { formatter: (v: number) => fmt(v) } : {}) }, ...(counts ? { minInterval: 1 } : {}) };
   // Callouts: a labelled bubble above the chosen category, on the first series that has a value there.
   const calloutPoints = config.callouts
     .map((c) => ({ c, index: data.categories.indexOf(c.at) }))

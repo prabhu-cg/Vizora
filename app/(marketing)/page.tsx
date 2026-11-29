@@ -96,10 +96,10 @@ export default function HomePage() {
       {/* How it works */}
       <Band id="how" tone="desk">
         <SectionHeading id="how" title="How Vizora works" lead="Three steps from information to something you can see." />
-        <ol className="grid gap-8 md:grid-cols-3">
+        <ol className="grid gap-8 md:grid-cols-3 md:grid-rows-[auto_auto_1fr] md:gap-y-0">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="flex flex-col">
-              <StepVisual step={(i + 1) as 1 | 2 | 3} className="flex-1" />
+            <li key={s.title} className="md:row-span-3 md:grid md:grid-rows-subgrid">
+              <StepVisual step={(i + 1) as 1 | 2 | 3} />
               <p className="mt-5 flex items-center gap-3">
                 <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                   {i + 1}

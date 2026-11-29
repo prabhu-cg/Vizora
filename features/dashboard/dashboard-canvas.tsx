@@ -103,7 +103,7 @@ export function DashboardCanvas({
         <li
           key={w.id}
           className="p-1.5"
-          style={wide ? { gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}` } : { height: Math.max(260, w.h * ROW_PX * 0.8) }}
+          style={wide ? { gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}` } : { height: Math.max(360, w.h * ROW_PX) }}
         >
           <WidgetTile
             widget={w}
